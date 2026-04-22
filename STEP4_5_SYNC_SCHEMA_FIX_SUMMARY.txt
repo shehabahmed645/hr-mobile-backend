@@ -1,0 +1,2 @@
+Step 4.5 + Sync Schema Fix
+تم التأكد من وجود ensure_schema داخل MobileAttendanceService وربطها مع set_status/process_sync_queue.

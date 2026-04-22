@@ -1,0 +1,27 @@
+
+/* KPI cards */
+QFrame.kpiCard {
+    border-radius: 16px;
+    background: #0f172a;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+QLabel.kpiValue {
+    font-size: 22px;
+    font-weight: 700;
+}
+QLabel.kpiTitle {
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+/* Quick actions */
+QPushButton.quickAction {
+    border-radius: 14px;
+    padding: 10px;
+    background: #111827;
+    border: 1px solid rgba(255,255,255,0.06);
+}
+QPushButton.quickAction:hover {
+    background: #1f2937;
+}

@@ -1,0 +1,1 @@
+Merged real baseline: restored Admin API + Sync Monitor into M3 Device Management base, kept Accounts/Devices/Requests/Attendance/Audit/Payslip tabs.

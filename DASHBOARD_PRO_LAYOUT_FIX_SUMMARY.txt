@@ -1,0 +1,6 @@
+Dashboard PRO Layout Fix applied:
+- compact filter widths
+- fixed action buttons widths
+- right-aligned filters with left action buttons
+- KPI cards responsive 4/3/2 columns
+- safer dashboard actions panel height

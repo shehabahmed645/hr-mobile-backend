@@ -1,0 +1,11 @@
+Export engine clean rebuild applied.
+
+Changed:
+- Rebuilt export_engine.py as a self-contained unified export module.
+- Fixed PDF/Excel/Image/Print unified paths.
+- Removed dependence on undefined styling variables.
+- Kept public API names unchanged for compatibility with existing screens.
+- Kept logo small in PDF header centrally.
+
+Validation:
+- Python compile check passed for export_engine.py

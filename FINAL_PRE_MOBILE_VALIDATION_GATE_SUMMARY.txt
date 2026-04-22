@@ -1,0 +1,16 @@
+FINAL PRE-MOBILE VALIDATION GATE
+
+Additive only. UI untouched.
+
+Added:
+- PRE_MOBILE_VALIDATE.py
+- FINAL_PRE_MOBILE_VALIDATION_GATE_RUNBOOK.txt
+- FINAL_PRE_MOBILE_CHECKLIST.txt
+
+Backend endpoints added:
+- GET /admin/mobile/final-validation
+- GET /admin/mobile/final-baseline
+
+Purpose:
+- Freeze stable desktop/admin/backend baseline before mobile app implementation
+- Validate readiness without changing any existing UI/features

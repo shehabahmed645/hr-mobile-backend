@@ -1,0 +1,8 @@
+EXPORT ENGINE FINALIZATION — Step 4
+Applied on top of HR_System_EXPORT_REAL_ENGINE_STEP3_FIXED baseline.
+- Unified helper Excel export in ui_main.py
+- Unified Reports Center Excel bundle export
+- Unified Union Fund and Candidates Excel export
+- Unified payroll analytics normal Excel/PDF/PNG export
+- Unified tips distribution Excel export
+No data logic or DB write logic changed.

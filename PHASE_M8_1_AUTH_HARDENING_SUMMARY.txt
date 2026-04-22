@@ -1,0 +1,19 @@
+PHASE M8.1 — AUTH HARDENING
+
+Implemented in mobile_backend/main.py:
+- Login attempt tracking table: mobile_login_attempts
+- Temporary lockout after repeated failed logins
+- Session trimming with max active sessions per employee
+- Session refresh endpoint
+- Logout current session endpoint
+- Logout all sessions endpoint
+- Sessions listing endpoint
+- Stronger require_employee_session checks against account active/mobile_enabled state
+- Backend version bumped to 1.1.0
+
+New/updated endpoints:
+- POST /mobile/auth/login
+- POST /mobile/auth/logout
+- POST /mobile/auth/refresh
+- GET  /mobile/auth/sessions
+- GET  /mobile/me (hardened)

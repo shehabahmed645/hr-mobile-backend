@@ -1,0 +1,12 @@
+UI LOCK BUILD
+- Base UI taken from: hr_desktop_final_stable_build_sync_monitor_fix.zip
+- Backend layer overlaid from: hr_desktop_phase_m8_3_role_api_guard_sync_activation_complete.zip
+- Kept stable mobile_integration_ui.py intact (UI locked)
+- Added/updated:
+  * mobile_backend/
+  * RUN_MOBILE_BACKEND.bat
+  * RUN_MOBILE_BACKEND.ps1
+  * requirements.txt (backend deps)
+Purpose:
+- Prevent tabs/screens from disappearing during backend phases
+- Continue backend/security work without touching stable UI baseline

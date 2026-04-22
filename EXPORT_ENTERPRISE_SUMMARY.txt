@@ -1,0 +1,28 @@
+EXPORT ENTERPRISE
+
+Applied on the current stable baseline.
+
+What changed:
+- Upgraded export_engine.py to a stronger enterprise presentation layer.
+- PDF table exports now use a branded HTML report layout with:
+  - company header
+  - optional logo if available in assets/logo.png
+  - export timestamp
+  - record count
+  - stronger table styling for printing
+  - repeated table headers in multi-page HTML/PDF flow
+  - automatic portrait/landscape decision based on visible columns and content width
+- Excel exports now include:
+  - branded title rows
+  - export metadata row
+  - print title rows
+  - landscape page setup
+  - summary sheet
+  - preserved auto-filter/freeze panes/zebra styling
+- Image exports now save on a white framed canvas with a clean heading.
+- Print flow for QTableWidget now uses the same report engine path instead of raw widget rendering.
+
+Scope:
+- No database schema changes.
+- No business-logic changes.
+- No data mutation changes.

@@ -1,0 +1,60 @@
+
+/* ===== UI-E: Forms & Tables Premium Pass ===== */
+
+/* Forms */
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox,
+QDateEdit, QComboBox {
+    min-height: 34px;
+    border-radius: 12px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+}
+
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus,
+QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QComboBox:focus {
+    border: 1px solid rgba(59,130,246,0.45);
+    background: rgba(59,130,246,0.04);
+}
+
+/* Form labels */
+QLabel {
+    padding: 2px 0;
+}
+
+/* Tables */
+QTableWidget, QTableView {
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.06);
+    gridline-color: rgba(148,163,184,0.12);
+    alternate-background-color: rgba(255,255,255,0.02);
+    selection-background-color: rgba(59,130,246,0.18);
+    padding: 4px;
+}
+
+QHeaderView::section {
+    min-height: 34px;
+    padding: 6px 8px;
+    border: none;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.03);
+    font-weight: 600;
+}
+
+QTableCornerButton::section {
+    background: rgba(255,255,255,0.03);
+    border: none;
+}
+
+/* Tabs / group boxes */
+QTabWidget::pane, QGroupBox {
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.05);
+    padding-top: 8px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    right: 12px;
+    padding: 0 6px;
+}

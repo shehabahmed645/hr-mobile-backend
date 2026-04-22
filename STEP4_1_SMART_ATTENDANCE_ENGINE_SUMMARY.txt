@@ -1,0 +1,36 @@
+Step 4.1 — Smart Attendance Engine + Review Safe Pack
+
+Applied changes:
+- Enhanced mobile attendance review logic with safe smart evaluation rules.
+- Added review_flags and decision_source columns to attendance_mobile_logs (auto-migrated if missing).
+- Added attendance_mobile_review_audit table for review history/audit trail.
+- Smart engine rules now evaluate:
+  * GPS disabled
+  * out of branch / out of range
+  * weak/unavailable location
+  * weak GPS accuracy
+  * very weak GPS accuracy
+  * large drift between device_time and server_time
+  * unknown action type
+- Smart engine outcomes:
+  * Auto-Approved for strong valid GPS match
+  * Rejected for out-of-range branch cases
+  * Suspicious for weak/flagged cases
+  * Pending otherwise
+- Mobile attendance grid now shows:
+  * Decision source
+  * Review flags
+  * Reviewer
+  * Review note
+- Selection upgraded to extended/multi selection.
+- Actions now apply safely to selected rows:
+  * Approve
+  * Reject
+  * Flag Suspicious
+  * Smart Review
+  * Conditional Approve (weak GPS)
+- No timers/hooks/global loops added.
+- No desktop payroll/day20 logic changed.
+
+Modified file:
+- mobile_integration_ui.py

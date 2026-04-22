@@ -1,0 +1,37 @@
+HR Desktop Mobile Integration — Stabilization Gate + Step 4.0 Foundation Safe Pack
+
+Applied fixes:
+1) Removed heavy recursive popup light fix from mobile_integration_ui.py.
+   - No more repeating QTimer.singleShot loops on combo/date popup styling.
+   - Popup fix is now local-only and one-time per widget.
+
+2) Disabled global popup re-apply hook in ui_main.py.
+   - Prevents broad theme/popup repaint churn across the whole app.
+   - Mobile Center now handles its own local popup fixes only.
+
+3) Added lazy loading inside HR Mobile Center.
+   - Tabs are loaded on demand instead of creating all inner tabs at once.
+   - Reduces initial open cost and keeps the center lighter.
+
+4) Step 4.0 foundation added to attendance_mobile_logs.
+   - Added safe columns (if missing): review_note, reviewed_by, reviewed_at.
+   - Kept backward compatibility with approved_by / approved_at.
+
+5) Attendance review statuses upgraded.
+   - Supported canonical statuses: Pending, Approved, Rejected, Suspicious, Auto-Approved.
+   - Old statuses are normalized safely for display and review actions.
+
+6) Mobile attendance review UI upgraded.
+   - Added reviewer and review note columns.
+   - Added local smart review button.
+   - Added suspicious flag action.
+   - Added lightweight row coloring by status.
+   - Query capped to latest 300 rows for lighter refresh.
+
+Notes:
+- This pack is intentionally non-invasive.
+- No global hooks were added.
+- No heavy timers were added.
+- No full-app theme forcing was added.
+- UI runtime launch could not be visually tested inside this container because PySide6 runtime is unavailable here.
+- Source files were syntax-checked with py_compile successfully.

@@ -1,0 +1,11 @@
+{
+  "email_notifications": {
+    "enabled": false,
+    "smtp_host": "",
+    "smtp_port": 587,
+    "username": "",
+    "password": "",
+    "from": "",
+    "to": []
+  }
+}

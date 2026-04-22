@@ -1,0 +1,17 @@
+PHASE M8.8 + M8.9 — FINAL PRODUCTION READY
+
+Additive only. Backend-only. UI untouched.
+
+Added backend capabilities:
+- ProductionGuardMiddleware
+- Optional IP whitelist
+- Suspicious activity detection/logging
+- GET /admin/mobile/system/status
+- GET /admin/mobile/system/startup-check
+- GET /admin/mobile/system/fail-safe
+- Production mode env support
+- Extended /health payload
+
+Purpose:
+- Finalize desktop/backend readiness before mobile app implementation
+- Keep stable desktop UI unchanged

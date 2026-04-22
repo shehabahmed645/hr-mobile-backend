@@ -1,0 +1,33 @@
+Step 4.2 — Bulk Review Actions PRO
+
+Applied on top of the stable Step 4.1 full version.
+
+What was added:
+- Bulk action buttons for attendance review:
+  - Select All
+  - Clear Selection
+  - Select Pending
+  - Bulk Approve
+  - Bulk Reject
+  - Bulk Suspicious
+  - Bulk Smart Review
+  - Conditional Approve for weak GPS
+- KPI strip above the table showing:
+  - Total records
+  - Pending count
+  - Approved count (includes Auto-Approved)
+  - Suspicious count
+  - Rejected count
+  - Selected count
+- Safe confirmation dialog before each bulk action.
+- Selection KPI refresh on selection changes.
+- Kept filtering by branch / status / action.
+
+What was NOT changed:
+- Payroll logic
+- Day20 / loans / installments logic
+- Dashboard logic
+- Any global hooks or timers
+
+Main file updated:
+- mobile_integration_ui.py

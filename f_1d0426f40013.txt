@@ -1,0 +1,14 @@
+تشغيل وبناء EXE (بدون وجع دماغ)
+
+1) شغّل: Build_EXE_Optimized.bat
+   - هيعمل .venv تلقائي
+   - يثبت المتطلبات + PyInstaller
+   - يبني نسخة EXE داخل:
+     dist\HRApp\HRApp.exe
+
+2) لو عايز تشغّل من السورس فقط:
+   شغّل: RUN_APP.bat
+
+ملاحظات مهمة:
+- لازم يكون عندك Python 3.11 على الجهاز.
+- لو Windows Defender منع التشغيل: اعمل Allow.

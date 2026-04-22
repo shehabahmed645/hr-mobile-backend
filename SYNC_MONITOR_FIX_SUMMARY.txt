@@ -1,0 +1,6 @@
+Sync Monitor Fix Clean
+- Added list_sync_queue() to MobileAttendanceService
+- Added sync_queue_stats()
+- Added requeue_failed(ids=None)
+- Added queue_row_payload(queue_id)
+- Keeps UI calls compatible without changing business logic

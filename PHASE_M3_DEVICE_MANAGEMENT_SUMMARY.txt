@@ -1,0 +1,24 @@
+Phase M3 — Device & Token Management
+
+What was added:
+- New local admin table: employee_mobile_devices
+- New service: MobileDeviceService
+- New admin dialog: MobileDeviceDialog
+- New tab in HR Mobile Center: الأجهزة والتوكنات
+
+Tab capabilities:
+- Search by employee code, name, Device ID, or device name
+- Filters by branch, platform, enabled state, and token existence
+- Add/link a device manually to an employee
+- Edit current device
+- Enable/disable selected devices
+- Clear selected FCM tokens
+- Mark current device as primary for the employee
+- KPI row for total, enabled, disabled, with token, primary
+
+Safety notes:
+- No payroll logic touched
+- No Day20 logic touched
+- No dashboard logic touched
+- No global hooks or timers added
+- Device management is local/admin foundation and API-ready for later phases

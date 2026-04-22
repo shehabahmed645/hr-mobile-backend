@@ -1,0 +1,17 @@
+Applied real export-engine hardening on current baseline.
+
+What changed:
+- Central export_engine upgraded to use ReportModel + HTML/QTextDocument table PDF path.
+- Fixed PySide6 PDF page layout usage with QPageLayout + QMarginsF.
+- Added missing export_tables_bundle_to_excel fallback/real multi-sheet bundle exporter.
+- Patched direct PDF exports in ui_main.py that still used QPdfWriter/widget snapshot paths:
+  * Union fund
+  * Candidates / interviews
+  * Pilot analytics
+  * Advance analytics
+- These paths now route to unified_export_widget_to_pdf and prefer the visible table when available.
+
+Goal:
+- Avoid tiny PDF snapshot output.
+- Avoid PySide6 setPageMargins / QPdfWriter issues.
+- Keep data and business logic unchanged.

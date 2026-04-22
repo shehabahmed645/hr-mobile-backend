@@ -1,0 +1,4 @@
+Dashboard PRO Layout Fix v3
+- Moved dashboard actions panel outside filter wrapper to prevent clipping.
+- Forced action buttons visible during reflow.
+- Synced outer/inner action panel heights.

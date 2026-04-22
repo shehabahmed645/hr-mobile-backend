@@ -1,0 +1,21 @@
+Phase M7 — Private Backend Server فعلي
+
+تمت إضافة Backend حقيقي داخل المجلد mobile_backend/ يعمل بـ FastAPI ويخدم الديسكتوب والموبايل.
+
+المضاف:
+- mobile_backend/main.py
+- mobile_backend/README.md
+- RUN_MOBILE_BACKEND.bat
+- RUN_MOBILE_BACKEND.ps1
+- dependencies: fastapi, uvicorn
+
+الوظائف:
+- Health endpoint
+- Admin endpoints للأجهزة/الطلبات/المزامنة/كشف الحساب/البث
+- Mobile endpoints للدخول/الملف/الإشعارات/الطلبات/كشف الحساب/الحضور
+- جلسات موبايل محلية بجدول mobile_api_sessions
+- audit backend محلي بجدول mobile_backend_audit
+
+مهم:
+- هذه النسخة Self-hosted / LAN-first جاهزة.
+- لتفعيل خارجي آمن لاحقًا: HTTPS + reverse proxy + token قوي + firewall.

@@ -1,0 +1,22 @@
+Step 4.4 — Audit Log PRO
+
+What was added:
+- New tab: سجل المراجعة داخل HR Mobile Center.
+- Read-only audit viewer based on attendance_mobile_review_audit.
+- Filters:
+  * Search by code/name/note
+  * Branch
+  * New status
+  * Reviewer
+  * Decision source
+  * Date from / date to
+- KPI strip:
+  * Total records
+  * Manual decisions
+  * Smart engine decisions
+  * Conditional approvals
+- Colored before/after status cells.
+
+Safety:
+- No change to payroll, loans, Day20, dashboard, or attendance decision logic.
+- Read-only UI over existing audit data.

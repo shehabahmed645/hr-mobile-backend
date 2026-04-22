@@ -1,0 +1,3 @@
+Final Stable Build
+Includes unified HR Mobile Center tabs: API Settings, Admin API, Sync Monitor, Mobile Accounts, Devices & Tokens, Broadcast Center, Mobile Requests, Mobile Attendance, Payslip Review, Audit Log.
+Backend folder from M8.1 included.

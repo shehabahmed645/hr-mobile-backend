@@ -1,0 +1,14 @@
+CLEAN BACKEND REBUILD
+- Rebuilt mobile_backend/main.py from scratch
+- Syntactically clean
+- Keeps desktop UI untouched
+- Supports:
+  /health
+  /mobile/auth/login
+  /mobile/auth/logout
+  /mobile/me
+  /mobile/notifications
+  /mobile/requests GET/POST
+  /mobile/statement
+  /admin/mobile/config
+  /admin/mobile/system/status

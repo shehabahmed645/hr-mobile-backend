@@ -1,0 +1,71 @@
+HR Export Review & Unification Summary
+=====================================
+
+Baseline reviewed:
+- Current stable HR desktop baseline with Incentives + Insurance + Tips Analysis light background.
+
+What was reviewed
+-----------------
+1) Central table-based Excel export paths.
+2) Central table/widget PDF export paths.
+3) Reports Center current/all tabs PDF export paths.
+4) Tips tab Excel export paths.
+5) Payroll analytics PDF/PNG export path.
+
+Main findings
+-------------
+- The program already had multiple export styles mixed together:
+  * direct openpyxl exports
+  * direct QPdfWriter snapshot exports
+  * repeated per-screen export logic
+  * reports-center safe monkey patch layer
+- The biggest structural risk was not data corruption, but export inconsistency and future regression because the same job was implemented in more than one style.
+- The previous Reports Center crash came from a broken/overridden method chain.
+
+What was changed
+----------------
+1) Added a centralized export engine file:
+   - export_engine.py
+   It provides:
+   - unified Excel export for QTableWidget
+   - unified PDF export for QTableWidget and QWidget
+   - unified PNG export for QWidget
+   - unified print helper
+
+2) ui_main.py
+   - Standard QTableWidget Excel export now goes through the centralized engine.
+   - Standard PDF export now goes through the centralized engine.
+   - This affects many existing screens that already rely on the common helpers.
+
+3) tips_tab.py
+   - Distribution Excel export moved to unified engine.
+   - Budgets Excel export moved to unified engine.
+   - Roles Excel export moved to unified engine.
+   - Print helper moved to unified print path.
+
+4) payroll_analytics_tab.py
+   - PDF export moved to unified widget export path.
+   - PNG export moved to unified widget image export path.
+   - Existing custom Excel analytics workbook logic was kept because it is multi-sheet and business-specific.
+
+Expected result
+---------------
+- Better consistency in headers, zebra rows, RTL sheet direction, borders, widths, and printable layout.
+- Safer reuse of one export style instead of scattered duplicated code.
+- No business data tables were altered.
+- No HR records/payroll/attendance/incentive/insurance data logic was changed.
+
+Files touched
+-------------
+- ui_main.py
+- tips_tab.py
+- payroll_analytics_tab.py
+- export_engine.py   (new)
+
+Validation done here
+--------------------
+- Python syntax compilation passed for modified files.
+
+Important note
+--------------
+This environment does not run the full desktop UI interactively with live button clicks, so this is a code-level hardening/unification pass plus syntax validation, not a human manual click-test of every single export button in the GUI.

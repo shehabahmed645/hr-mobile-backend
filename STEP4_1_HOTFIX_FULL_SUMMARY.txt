@@ -1,0 +1,17 @@
+Step 4.1 Hotfix Full Summary
+
+Applied fixes:
+1) Fixed MobileAttendanceService.smart_suggestion() to return 3 values consistently:
+   - suggested_status
+   - suggested_note
+   - suggested_flags
+
+2) Added _selected_rows_data() inside MobileAttendanceTab to support:
+   - smart review on selected rows
+   - approve/reject on selected rows
+   - conditional approve for weak GPS
+
+3) Kept all other project logic untouched.
+
+Files changed:
+- mobile_integration_ui.py

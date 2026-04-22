@@ -1,0 +1,19 @@
+PHASE M8.6 — SECURITY AUDIT TRAIL EXPANSION
+
+Additive only. UI untouched.
+
+Added backend capabilities:
+- Security summary helper
+- Security cleanup helper
+- Audit logging for:
+  * statement access
+  * requests access
+  * logout
+  * session refresh
+- Admin endpoints:
+  * GET /admin/mobile/security/summary
+  * POST /admin/mobile/security/cleanup
+
+Notes:
+- Extends mobile_security_events usage from M8.5
+- Keeps stable UI fully locked

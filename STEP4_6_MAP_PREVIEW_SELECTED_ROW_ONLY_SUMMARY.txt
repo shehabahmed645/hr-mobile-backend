@@ -1,0 +1,12 @@
+Step 4.6 — Map Preview (Selected Row Only)
+
+What was added:
+- Map preview card inside Mobile Attendance tab.
+- Works on selected row only.
+- Button to preview location inside the app.
+- Button to open the selected location in the browser.
+- Safe fallback if Qt WebEngine is unavailable.
+- No background loading and no heavy map widget for all rows.
+
+Files changed:
+- mobile_integration_ui.py

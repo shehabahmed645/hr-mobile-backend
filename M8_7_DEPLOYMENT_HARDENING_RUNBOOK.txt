@@ -1,0 +1,46 @@
+PHASE M8.7 — DEPLOYMENT HARDENING / EXTERNAL ACCESS RUNBOOK
+
+Goal:
+Prepare the private backend for secure external access without touching the stable desktop UI.
+
+Recommended deployment model:
+1) Keep backend bound to 127.0.0.1 or internal interface
+2) Publish externally only through secure reverse proxy / tunnel
+3) Enforce HTTPS
+4) Keep database private and never expose it directly
+
+Safe deployment steps:
+1. Start backend locally:
+   py -m uvicorn mobile_backend.main:app --host 127.0.0.1 --port 8000
+
+2. Put reverse proxy in front:
+   - Nginx / Caddy / secure tunnel
+   - TLS certificate
+   - Forward only required traffic
+
+3. Set production env file:
+   .env.mobile_backend.production.example
+
+4. Restrict CORS and trusted hosts:
+   - Set your real domain only
+   - Remove wildcard when going live
+
+5. Validate:
+   - GET /health
+   - GET /admin/mobile/config
+   - GET /admin/mobile/security/summary
+
+6. Open mobile access gradually:
+   - First admin/device tests
+   - Then selected branch/users
+   - Then wider rollout
+
+Security notes:
+- Do NOT expose SQLite/DB file
+- Do NOT run without TLS on public internet
+- Do NOT leave wildcard CORS in public deployment
+- Keep device binding and auth hardening enabled
+- Use logs/security endpoints for audit review
+
+Result:
+The desktop remains stable while backend becomes ready for safe external mobile access.

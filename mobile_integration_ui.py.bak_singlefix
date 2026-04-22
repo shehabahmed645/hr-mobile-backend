@@ -1,0 +1,1501 @@
+
+from __future__ import annotations
+
+import json
+import os
+import random
+import sqlite3
+import socket
+import string
+from datetime import datetime, timedelta
+from dataclasses import dataclass
+from pathlib import Path
+
+import requests
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit, QPushButton,
+    QLabel, QTabWidget, QMessageBox, QTableWidget, QTableWidgetItem, QHeaderView,
+    QComboBox, QFrame, QAbstractItemView, QTextEdit, QMenu, QDateEdit
+)
+
+from db import resolve_db_path, hash_password
+
+
+CONFIG_PATH = Path(__file__).resolve().with_name("mobile_settings.json")
+
+
+_LIGHT_POPUP_QSS = """
+QAbstractItemView {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cfd8e3;
+    selection-background-color: #dbeafe;
+    selection-color: #0f172a;
+}
+QAbstractItemView::item {
+    background-color: #ffffff;
+    color: #0f172a;
+    min-height: 24px;
+    padding: 4px 8px;
+}
+QAbstractItemView::item:selected {
+    background-color: #dbeafe;
+    color: #0f172a;
+}
+QMenu {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cfd8e3;
+}
+QMenu::item:selected {
+    background-color: #dbeafe;
+    color: #0f172a;
+}
+"""
+
+
+def _safe_hostname():
+    try:
+        return socket.gethostname()
+    except Exception:
+        return "unknown_device"
+
+
+def _apply_light_popup_style(widget):
+    try:
+        if widget is None:
+            return
+        base_ss = widget.styleSheet() or ''
+        if _LIGHT_POPUP_QSS not in base_ss:
+            widget.setStyleSheet((base_ss + '\\n' + _LIGHT_POPUP_QSS).strip())
+    except Exception:
+        pass
+
+
+def _fix_combo_popup_once(combo):
+    try:
+        if combo is None:
+            return
+        _apply_light_popup_style(combo)
+        view = combo.view() if hasattr(combo, 'view') else None
+        if view is not None:
+            _apply_light_popup_style(view)
+            try:
+                _apply_light_popup_style(view.window())
+            except Exception:
+                pass
+        if not getattr(combo, '_oai_local_popup_wrapped', False):
+            try:
+                _orig_show = combo.showPopup
+
+                def _wrapped(_orig=_orig_show, _combo=combo):
+                    _apply_light_popup_style(_combo)
+                    try:
+                        _view = _combo.view() if hasattr(_combo, 'view') else None
+                        if _view is not None:
+                            _apply_light_popup_style(_view)
+                            _apply_light_popup_style(_view.window())
+                    except Exception:
+                        pass
+                    return _orig()
+
+                combo.showPopup = _wrapped
+                combo._oai_local_popup_wrapped = True
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def apply_local_popup_fix(root):
+    try:
+        if root is None or getattr(root, '_oai_local_popup_fix_done', False):
+            return
+        for combo in root.findChildren(QComboBox):
+            _fix_combo_popup_once(combo)
+        for view in root.findChildren(QAbstractItemView):
+            _apply_light_popup_style(view)
+        for menu in root.findChildren(QMenu):
+            _apply_light_popup_style(menu)
+        for de in root.findChildren(QDateEdit):
+            _fix_combo_popup_once(de)
+        root._oai_local_popup_fix_done = True
+    except Exception:
+        pass
+
+
+class LazyMobileTab(QWidget):
+    def __init__(self, factory, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._factory = factory
+        self._loaded = False
+        self._inner = None
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
+
+    def ensure_loaded(self):
+        if self._loaded:
+            if self._inner is not None:
+                apply_local_popup_fix(self._inner)
+            return self._inner
+        widget = self._factory()
+        self._inner = widget
+        self._layout.addWidget(widget)
+        self._loaded = True
+        apply_local_popup_fix(widget)
+        return widget
+
+
+@dataclass
+class MobileSettings:
+    base_url: str = "http://127.0.0.1:8000"
+    timeout: int = 5
+    admin_token: str = ""
+
+
+class MobileSettingsStore:
+    @staticmethod
+    def load() -> MobileSettings:
+        try:
+            if CONFIG_PATH.exists():
+                data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+                return MobileSettings(
+                    base_url=str(data.get("base_url") or "http://127.0.0.1:8000").strip(),
+                    timeout=int(data.get("timeout") or 5),
+                    admin_token=str(data.get("admin_token") or "").strip(),
+                )
+        except Exception:
+            pass
+        return MobileSettings()
+
+    @staticmethod
+    def save(settings: MobileSettings) -> None:
+        data = {
+            "base_url": settings.base_url,
+            "timeout": settings.timeout,
+            "admin_token": settings.admin_token,
+        }
+        CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class MobileAccountService:
+    def __init__(self) -> None:
+        self.db_path = resolve_db_path("hr.db")
+        self._ensure_table()
+
+    def _connect(self):
+        con = sqlite3.connect(self.db_path)
+        con.row_factory = sqlite3.Row
+        return con
+
+    def _ensure_table(self) -> None:
+        con = self._connect()
+        try:
+            cur = con.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS employee_mobile_accounts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    employee_id INTEGER NOT NULL,
+                    employee_code TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    is_active INTEGER NOT NULL DEFAULT 1,
+                    mobile_enabled INTEGER NOT NULL DEFAULT 1,
+                    must_change_password INTEGER NOT NULL DEFAULT 1,
+                    last_login_at TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_mobile_accounts_emp_id ON employee_mobile_accounts(employee_id)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_mobile_accounts_code ON employee_mobile_accounts(employee_code)")
+            con.commit()
+        finally:
+            con.close()
+
+    def list_branches(self) -> list[str]:
+        con = self._connect()
+        try:
+            rows = con.execute("SELECT DISTINCT COALESCE(branch,'') AS branch FROM employees ORDER BY branch").fetchall()
+            return [str(r[0]) for r in rows if str(r[0]).strip()]
+        finally:
+            con.close()
+
+    def list_accounts(self, *, search: str = "", branch: str = "", enabled_filter: str = "الكل") -> list[sqlite3.Row]:
+        con = self._connect()
+        try:
+            sql = """
+            SELECT
+                e.id AS employee_id,
+                e.code AS employee_code,
+                e.name AS employee_name,
+                COALESCE(e.branch,'') AS branch,
+                COALESCE(e.job_title,'') AS job_title,
+                COALESCE(e.is_active,1) AS employee_active,
+                a.id AS account_id,
+                COALESCE(a.mobile_enabled,0) AS mobile_enabled,
+                COALESCE(a.is_active,0) AS account_active,
+                COALESCE(a.must_change_password,0) AS must_change_password,
+                COALESCE(a.last_login_at,'') AS last_login_at
+            FROM employees e
+            LEFT JOIN employee_mobile_accounts a ON a.employee_id = e.id
+            WHERE 1=1
+            """
+            params = []
+            if search.strip():
+                sql += " AND (e.code LIKE ? OR e.name LIKE ?)"
+                q = f"%{search.strip()}%"
+                params.extend([q, q])
+            if branch.strip() and branch != "الكل":
+                sql += " AND COALESCE(e.branch,'') = ?"
+                params.append(branch.strip())
+            if enabled_filter == "مفعل فقط":
+                sql += " AND COALESCE(a.mobile_enabled,0) = 1"
+            elif enabled_filter == "غير مفعل فقط":
+                sql += " AND COALESCE(a.mobile_enabled,0) = 0"
+            sql += " ORDER BY e.code"
+            return con.execute(sql, params).fetchall()
+        finally:
+            con.close()
+
+    @staticmethod
+    def _generate_password(length: int = 8) -> str:
+        chars = string.ascii_letters + string.digits
+        return "".join(random.choice(chars) for _ in range(length))
+
+    def create_account(self, employee_id: int, employee_code: str, password: str | None = None) -> str:
+        password = password or self._generate_password()
+        con = self._connect()
+        try:
+            cur = con.cursor()
+            existing = cur.execute(
+                "SELECT id FROM employee_mobile_accounts WHERE employee_id=? OR employee_code=?",
+                (employee_id, employee_code),
+            ).fetchone()
+            if existing:
+                raise ValueError("الحساب موجود بالفعل لهذا الموظف")
+            cur.execute(
+                """
+                INSERT INTO employee_mobile_accounts (
+                    employee_id, employee_code, password_hash, is_active,
+                    mobile_enabled, must_change_password
+                ) VALUES (?, ?, ?, 1, 1, 1)
+                """,
+                (employee_id, employee_code, hash_password(password)),
+            )
+            con.commit()
+            return password
+        finally:
+            con.close()
+
+    def set_enabled(self, employee_code: str, enabled: bool) -> None:
+        con = self._connect()
+        try:
+            cur = con.cursor()
+            cur.execute(
+                "UPDATE employee_mobile_accounts SET mobile_enabled=?, updated_at=CURRENT_TIMESTAMP WHERE employee_code=?",
+                (1 if enabled else 0, employee_code),
+            )
+            con.commit()
+        finally:
+            con.close()
+
+    def force_password_change(self, employee_code: str, force: bool = True) -> None:
+        con = self._connect()
+        try:
+            con.execute(
+                "UPDATE employee_mobile_accounts SET must_change_password=?, updated_at=CURRENT_TIMESTAMP WHERE employee_code=?",
+                (1 if force else 0, employee_code),
+            )
+            con.commit()
+        finally:
+            con.close()
+
+    def reset_password(self, employee_code: str, password: str | None = None) -> str:
+        password = password or self._generate_password()
+        con = self._connect()
+        try:
+            con.execute(
+                "UPDATE employee_mobile_accounts SET password_hash=?, must_change_password=1, updated_at=CURRENT_TIMESTAMP WHERE employee_code=?",
+                (hash_password(password), employee_code),
+            )
+            con.commit()
+            return password
+        finally:
+            con.close()
+
+
+
+
+class MobileRequestService:
+    def __init__(self) -> None:
+        self.db_path = resolve_db_path("hr.db")
+        self._ensure_table()
+
+    def _connect(self):
+        con = sqlite3.connect(self.db_path)
+        con.row_factory = sqlite3.Row
+        return con
+
+    def _ensure_table(self) -> None:
+        con = self._connect()
+        try:
+            cur = con.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mobile_requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    emp_code TEXT NOT NULL,
+                    emp_name TEXT,
+                    branch TEXT,
+                    request_type TEXT NOT NULL,
+                    details TEXT,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    manager_note TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    approved_by TEXT,
+                    approved_at TEXT
+                )
+                """
+            )
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_mobile_requests_status ON mobile_requests(status)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_mobile_requests_emp_code ON mobile_requests(emp_code)")
+            con.commit()
+        finally:
+            con.close()
+
+    def seed_demo_if_empty(self) -> None:
+        con = self._connect()
+        try:
+            cnt = con.execute("SELECT COUNT(*) FROM mobile_requests").fetchone()[0]
+            if cnt:
+                return
+            rows = con.execute(
+                "SELECT code,name,COALESCE(branch,'') FROM employees ORDER BY code LIMIT 5"
+            ).fetchall()
+            samples = [
+                ("leave", "طلب إجازة يوم واحد"),
+                ("advance", "طلب سلفة بمبلغ 1500"),
+                ("permission", "طلب إذن ساعتين"),
+                ("attendance_adjustment", "طلب تعديل حضور"),
+                ("profile_update", "طلب تحديث بيانات الهاتف"),
+            ]
+            for idx, r in enumerate(rows):
+                t, d = samples[idx % len(samples)]
+                con.execute(
+                    "INSERT INTO mobile_requests (emp_code, emp_name, branch, request_type, details, status) VALUES (?, ?, ?, ?, ?, 'pending')",
+                    (r[0], r[1], r[2], t, d),
+                )
+            con.commit()
+        finally:
+            con.close()
+
+    def list_requests(self, *, search: str = "", branch: str = "", status_filter: str = "الكل", type_filter: str = "الكل"):
+        con = self._connect()
+        try:
+            sql = "SELECT * FROM mobile_requests WHERE 1=1"
+            params = []
+            if search.strip():
+                q = f"%{search.strip()}%"
+                sql += " AND (emp_code LIKE ? OR COALESCE(emp_name,'') LIKE ? OR COALESCE(details,'') LIKE ?)"
+                params.extend([q, q, q])
+            if branch.strip() and branch != "الكل":
+                sql += " AND COALESCE(branch,'') = ?"
+                params.append(branch.strip())
+            if status_filter != "الكل":
+                status_map = {"معلق": "pending", "مقبول": "approved", "مرفوض": "rejected"}
+                sql += " AND status = ?"
+                params.append(status_map.get(status_filter, status_filter))
+            if type_filter != "الكل":
+                type_map = {"إجازة": "leave", "سلفة": "advance", "إذن": "permission", "تعديل حضور": "attendance_adjustment", "تحديث بيانات": "profile_update"}
+                sql += " AND request_type = ?"
+                params.append(type_map.get(type_filter, type_filter))
+            sql += " ORDER BY id DESC LIMIT 300"
+            return con.execute(sql, params).fetchall()
+        finally:
+            con.close()
+
+    def set_status(self, req_id: int, status: str, approved_by: str = "", manager_note: str = "") -> None:
+        con = self._connect()
+        try:
+            con.execute(
+                "UPDATE mobile_requests SET status=?, approved_by=?, manager_note=?, approved_at=? WHERE id=?",
+                (status, approved_by, manager_note, datetime.now().isoformat(timespec='seconds'), req_id),
+            )
+            con.commit()
+        finally:
+            con.close()
+
+
+class MobileRequestsTab(QWidget):
+    TYPE_LABELS = {
+        "leave": "إجازة",
+        "advance": "سلفة",
+        "permission": "إذن",
+        "attendance_adjustment": "تعديل حضور",
+        "profile_update": "تحديث بيانات",
+    }
+    STATUS_LABELS = {
+        "pending": "معلق",
+        "approved": "مقبول",
+        "rejected": "مرفوض",
+    }
+
+    def __init__(self, current_user=None, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.current_user = current_user
+        self.svc = MobileRequestService()
+        self.svc.seed_demo_if_empty()
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+
+        filters = QFrame()
+        filters.setProperty("card", True)
+        fl = QHBoxLayout(filters)
+        fl.setContentsMargins(12, 12, 12, 12)
+        fl.setSpacing(8)
+
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("بحث بالكود أو الاسم أو التفاصيل")
+        self.branch = QComboBox()
+        self.branch.addItem("الكل")
+        for b in MobileAccountService().list_branches():
+            self.branch.addItem(b)
+        self.status_filter = QComboBox()
+        self.status_filter.addItems(["الكل", "معلق", "مقبول", "مرفوض"])
+        self.type_filter = QComboBox()
+        self.type_filter.addItems(["الكل", "إجازة", "سلفة", "إذن", "تعديل حضور", "تحديث بيانات"])
+        self.btn_refresh = QPushButton("تحديث")
+        self.btn_approve = QPushButton("موافقة")
+        self.btn_reject = QPushButton("رفض")
+
+        fl.addWidget(self.search, 2)
+        fl.addWidget(self.branch, 1)
+        fl.addWidget(self.status_filter, 1)
+        fl.addWidget(self.type_filter, 1)
+        fl.addWidget(self.btn_refresh)
+        fl.addWidget(self.btn_approve)
+        fl.addWidget(self.btn_reject)
+
+        self.table = QTableWidget(0, 8)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.setHorizontalHeaderLabels([
+            "رقم", "الكود", "الاسم", "الفرع", "النوع", "التفاصيل", "الحالة", "التاريخ"
+        ])
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Stretch)
+
+        note_row = QHBoxLayout()
+        self.status_lbl = QLabel("جاهز")
+        self.status_lbl.setStyleSheet("color:#64748b;font-weight:700;")
+        note_row.addWidget(self.status_lbl)
+        note_row.addStretch(1)
+
+        root.addWidget(filters)
+        root.addLayout(note_row)
+        root.addWidget(self.table, 1)
+
+        self.btn_refresh.clicked.connect(self.load_data)
+        self.search.returnPressed.connect(self.load_data)
+        self.branch.currentIndexChanged.connect(self.load_data)
+        self.status_filter.currentIndexChanged.connect(self.load_data)
+        self.type_filter.currentIndexChanged.connect(self.load_data)
+        self.btn_approve.clicked.connect(lambda: self.set_selected_status("approved"))
+        self.btn_reject.clicked.connect(lambda: self.set_selected_status("rejected"))
+
+        self.load_data()
+        apply_local_popup_fix(self)
+
+    def _current_row_data(self):
+        row = self.table.currentRow()
+        if row < 0:
+            return None
+        item = self.table.item(row, 0)
+        return item.data(Qt.UserRole) if item else None
+
+    def _selected_row_ids(self) -> list[int]:
+        ids: list[int] = []
+        seen: set[int] = set()
+        for item in self.table.selectedItems():
+            row = item.row()
+            row_item = self.table.item(row, 0)
+            if not row_item:
+                continue
+            data = row_item.data(Qt.UserRole) or {}
+            try:
+                row_id = int(data.get('id'))
+            except Exception:
+                continue
+            if row_id not in seen:
+                seen.add(row_id)
+                ids.append(row_id)
+        return ids
+
+    def _selected_rows_data(self) -> list[dict]:
+        rows: list[dict] = []
+        seen: set[int] = set()
+        for item in self.table.selectedItems():
+            row = item.row()
+            row_item = self.table.item(row, 0)
+            if not row_item:
+                continue
+            data = dict(row_item.data(Qt.UserRole) or {})
+            try:
+                row_id = int(data.get('id'))
+            except Exception:
+                continue
+            if row_id not in seen:
+                seen.add(row_id)
+                rows.append(data)
+        if not rows:
+            current = self._current_row_data()
+            if current:
+                rows.append(dict(current))
+        return rows
+
+    def on_selection_changed(self):
+        self.refresh_details()
+        self.update_selection_kpi()
+
+    def update_selection_kpi(self):
+        self.kpi_selected.setText(f"المحدد: {len(self._selected_rows_data())}")
+
+    def update_kpis(self, rows):
+        rows_list = [dict(r) for r in rows]
+        total = len(rows_list)
+        def _count(status_name: str) -> int:
+            return sum(1 for r in rows_list if self.svc.normalize_status(r.get('status') or '') == status_name)
+        self.kpi_total.setText(f"إجمالي الحركات: {total}")
+        self.kpi_pending.setText(f"معلق: {_count('Pending')}")
+        self.kpi_approved.setText(f"معتمد: {_count('Approved') + _count('Auto-Approved')}")
+        self.kpi_suspicious.setText(f"مشتبه: {_count('Suspicious')}")
+        self.kpi_rejected.setText(f"مرفوض: {_count('Rejected')}")
+        self.update_selection_kpi()
+
+    def select_all_rows(self):
+        self.table.selectAll()
+        self.update_selection_kpi()
+
+    def clear_selection(self):
+        self.table.clearSelection()
+        self.update_selection_kpi()
+
+    def select_rows_by_status_pending(self):
+        self.table.clearSelection()
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 9)
+            if item and item.text().strip() == 'معلق':
+                self.table.selectRow(row)
+        self.update_selection_kpi()
+
+    def _confirm_bulk_action(self, action_title: str, count: int) -> bool:
+        if count <= 0:
+            QMessageBox.warning(self, 'حضور الموبايل', 'حدد صفًا واحدًا على الأقل')
+            return False
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowTitle('تأكيد العملية')
+        msg.setText(f'سيتم تنفيذ: {action_title}')
+        msg.setInformativeText(f'عدد الحركات المحددة: {count}')
+        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        msg.button(QMessageBox.Yes).setText('تأكيد')
+        msg.button(QMessageBox.No).setText('إلغاء')
+        return msg.exec() == QMessageBox.Yes
+
+    def load_data(self):
+        rows = self.svc.list_requests(
+            search=self.search.text(),
+            branch=self.branch.currentText(),
+            status_filter=self.status_filter.currentText(),
+            type_filter=self.type_filter.currentText(),
+        )
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            vals = [
+                r["id"],
+                r["emp_code"],
+                r["emp_name"] or "",
+                r["branch"] or "",
+                self.TYPE_LABELS.get(r["request_type"], r["request_type"]),
+                r["details"] or "",
+                self.STATUS_LABELS.get(r["status"], r["status"]),
+                r["created_at"] or "",
+            ]
+            for j, v in enumerate(vals):
+                item = QTableWidgetItem(str(v))
+                if j == 0:
+                    item.setData(Qt.UserRole, dict(r))
+                self.table.setItem(i, j, item)
+        self.status_lbl.setText(f"إجمالي الطلبات: {len(rows)}")
+        if rows:
+            self.table.selectRow(0)
+
+    def set_selected_status(self, status: str):
+        data = self._current_row_data()
+        if not data:
+            QMessageBox.warning(self, "طلبات الموبايل", "اختر طلبًا أولًا")
+            return
+        note = ""
+        if status == "rejected":
+            note = "تم الرفض من الإدارة"
+        else:
+            note = "تمت الموافقة من الإدارة"
+        approved_by = getattr(self.current_user, "username", None) or getattr(self.current_user, "name", None) or "admin"
+        self.svc.set_status(int(data["id"]), status, str(approved_by), note)
+        QMessageBox.information(self, "طلبات الموبايل", "تم تحديث حالة الطلب")
+        self.load_data()
+
+
+class MobileAttendanceService:
+    def __init__(self) -> None:
+        self.db_path = resolve_db_path("hr.db")
+        self._ensure_table()
+
+    def _connect(self):
+        con = sqlite3.connect(self.db_path)
+        con.row_factory = sqlite3.Row
+        return con
+
+    def _ensure_table(self) -> None:
+        con = self._connect()
+        try:
+            cur = con.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS attendance_mobile_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    employee_id INTEGER,
+                    employee_code TEXT NOT NULL,
+                    employee_name TEXT,
+                    branch TEXT,
+                    action_type TEXT NOT NULL,
+                    server_time TEXT NOT NULL,
+                    device_time TEXT,
+                    latitude REAL,
+                    longitude REAL,
+                    accuracy REAL,
+                    gps_enabled INTEGER DEFAULT 0,
+                    location_status TEXT,
+                    status TEXT NOT NULL DEFAULT 'pending_review',
+                    rejection_reason TEXT,
+                    source TEXT NOT NULL DEFAULT 'mobile',
+                    approved_by TEXT,
+                    approved_at TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_att_mobile_status ON attendance_mobile_logs(status)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_att_mobile_emp_code ON attendance_mobile_logs(employee_code)")
+            cols = {str(r[1]) for r in cur.execute("PRAGMA table_info(attendance_mobile_logs)").fetchall()}
+            if 'review_note' not in cols:
+                cur.execute("ALTER TABLE attendance_mobile_logs ADD COLUMN review_note TEXT")
+            if 'reviewed_by' not in cols:
+                cur.execute("ALTER TABLE attendance_mobile_logs ADD COLUMN reviewed_by TEXT")
+            if 'reviewed_at' not in cols:
+                cur.execute("ALTER TABLE attendance_mobile_logs ADD COLUMN reviewed_at TEXT")
+            if 'review_flags' not in cols:
+                cur.execute("ALTER TABLE attendance_mobile_logs ADD COLUMN review_flags TEXT")
+            if 'decision_source' not in cols:
+                cur.execute("ALTER TABLE attendance_mobile_logs ADD COLUMN decision_source TEXT")
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS attendance_mobile_review_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    log_id INTEGER NOT NULL,
+                    previous_status TEXT,
+                    new_status TEXT NOT NULL,
+                    review_note TEXT,
+                    review_flags TEXT,
+                    decision_source TEXT,
+                    reviewed_by TEXT,
+                    reviewed_at TEXT NOT NULL,
+                    device_name TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_att_mobile_review_audit_log ON attendance_mobile_review_audit(log_id)")
+            con.commit()
+        finally:
+            con.close()
+
+    @staticmethod
+    def normalize_status(status: str | None) -> str:
+        raw = str(status or '').strip().lower()
+        mapping = {
+            'pending_review': 'Pending',
+            'pending': 'Pending',
+            'accepted': 'Approved',
+            'approved': 'Approved',
+            'rejected': 'Rejected',
+            'accepted_with_warning': 'Suspicious',
+            'suspicious': 'Suspicious',
+            'auto-approved': 'Auto-Approved',
+            'auto_approved': 'Auto-Approved',
+        }
+        return mapping.get(raw, str(status or 'Pending').strip() or 'Pending')
+
+    @staticmethod
+    def review_note_for_status(status: str) -> str:
+        mapping = {
+            'Approved': 'تم الاعتماد من الإدارة',
+            'Rejected': 'تم الرفض من الإدارة',
+            'Suspicious': 'تم تعليم الحركة كمشتبه بها وتحتاج مراجعة إضافية',
+            'Auto-Approved': 'تم الاعتماد التلقائي وفق قواعد التحقق',
+            'Pending': 'في انتظار المراجعة',
+        }
+        return mapping.get(status, '')
+
+    @staticmethod
+    def smart_suggestion(row: sqlite3.Row | dict) -> tuple[str, str, list[str]]:
+        data = dict(row)
+        flags: list[str] = []
+
+        gps_enabled = int(data.get('gps_enabled') or 0)
+        location_status = str(data.get('location_status') or '').strip().lower()
+        accuracy = data.get('accuracy')
+        try:
+            accuracy_value = float(accuracy) if accuracy not in (None, '') else None
+        except Exception:
+            accuracy_value = None
+
+        if not gps_enabled:
+            flags.append('GPS غير مفعل')
+
+        if location_status in {'outside_branch', 'out_of_range'}:
+            flags.append('خارج نطاق الفرع')
+        elif location_status == 'weak':
+            flags.append('إشارة GPS ضعيفة')
+        elif location_status == 'unavailable':
+            flags.append('الموقع غير متاح')
+
+        if accuracy_value is not None:
+            if accuracy_value >= 100:
+                flags.append('دقة GPS ضعيفة جدًا')
+            elif accuracy_value >= 50:
+                flags.append('دقة GPS ضعيفة')
+
+        action_type = str(data.get('action_type') or '').strip().lower()
+        if action_type not in {'check_in', 'check_out'}:
+            flags.append('نوع حركة غير معروف')
+
+        if gps_enabled and location_status == 'valid' and accuracy_value is not None and accuracy_value <= 15 and not flags:
+            return 'Auto-Approved', 'مطابقة قوية: GPS صالح ودقة ممتازة', []
+
+        if any(flag in flags for flag in ('خارج نطاق الفرع', 'الموقع غير متاح', 'نوع حركة غير معروف')):
+            return 'Rejected', 'الحركة مرفوضة تلقائيًا لوجود مشكلة جوهرية في الموقع أو نوع الحركة', flags
+
+        if flags:
+            return 'Suspicious', 'الحركة تحتاج مراجعة بسبب ملاحظات في GPS أو الموقع', flags
+
+        return 'Pending', 'تحتاج مراجعة يدوية', []
+
+    def seed_demo_if_empty(self) -> None:
+        con = self._connect()
+        try:
+            cnt = con.execute("SELECT COUNT(*) FROM attendance_mobile_logs").fetchone()[0]
+            if cnt:
+                return
+            rows = con.execute(
+                "SELECT id, code, name, COALESCE(branch,'') AS branch FROM employees ORDER BY code LIMIT 6"
+            ).fetchall()
+            samples = [
+                ("check_in", "accepted", "valid", 29.3084, 30.8428, 8.0),
+                ("check_out", "pending_review", "weak", 29.3081, 30.8425, 68.0),
+                ("check_in", "accepted_with_warning", "weak", 29.3079, 30.8424, 42.0),
+                ("check_in", "rejected", "unavailable", None, None, None),
+            ]
+            now = datetime.now()
+            for idx, r in enumerate(rows):
+                action, status, loc_status, lat, lng, acc = samples[idx % len(samples)]
+                t = now.replace(hour=9 + (idx % 3), minute=5 + idx, second=0, microsecond=0).isoformat(timespec='seconds')
+                con.execute(
+                    """INSERT INTO attendance_mobile_logs
+                    (employee_id, employee_code, employee_name, branch, action_type, server_time, device_time, latitude, longitude, accuracy, gps_enabled, location_status, status, source)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'mobile')
+                    """,
+                    (r[0], r[1], r[2], r[3], action, t, t, lat, lng, acc, 1 if lat is not None else 0, loc_status, status),
+                )
+            con.commit()
+        finally:
+            con.close()
+
+    def list_rows(self, *, search: str = '', branch: str = '', status_filter: str = 'الكل', action_filter: str = 'الكل'):
+        con = self._connect()
+        try:
+            sql = "SELECT * FROM attendance_mobile_logs WHERE 1=1"
+            params = []
+            if search.strip():
+                q = f"%{search.strip()}%"
+                sql += " AND (employee_code LIKE ? OR COALESCE(employee_name,'') LIKE ?)"
+                params.extend([q, q])
+            if branch.strip() and branch != 'الكل':
+                sql += " AND COALESCE(branch,'') = ?"
+                params.append(branch.strip())
+            if status_filter != 'الكل':
+                mapping = {'معلق': 'Pending', 'معتمد': 'Approved', 'مرفوض': 'Rejected', 'مشتبه': 'Suspicious', 'اعتماد تلقائي': 'Auto-Approved'}
+                sql += " AND status = ?"
+                params.append(mapping.get(status_filter, status_filter))
+            if action_filter != 'الكل':
+                mapping = {'حضور': 'check_in', 'انصراف': 'check_out'}
+                sql += " AND action_type = ?"
+                params.append(mapping.get(action_filter, action_filter))
+            sql += " ORDER BY id DESC LIMIT 300"
+            return con.execute(sql, params).fetchall()
+        finally:
+            con.close()
+
+    def set_status(self, row_id: int, status: str, approved_by: str = '', reason: str = '', review_flags: list[str] | None = None, decision_source: str = 'manual') -> None:
+        normalized = self.normalize_status(status)
+        note = reason or self.review_note_for_status(normalized)
+        reviewed_at = datetime.now().isoformat(timespec='seconds')
+        review_flags_txt = ' | '.join([str(x).strip() for x in (review_flags or []) if str(x).strip()])
+        con = self._connect()
+        try:
+            prev = con.execute("SELECT status FROM attendance_mobile_logs WHERE id=?", (row_id,)).fetchone()
+            previous_status = self.normalize_status(prev[0]) if prev else ''
+            con.execute(
+                """UPDATE attendance_mobile_logs
+                SET status=?, approved_by=?, approved_at=?, rejection_reason=?, review_note=?, reviewed_by=?, reviewed_at=?, review_flags=?, decision_source=?
+                WHERE id=?""",
+                (normalized, approved_by, reviewed_at, note, note, approved_by, reviewed_at, review_flags_txt, decision_source, row_id),
+            )
+            con.execute(
+                """INSERT INTO attendance_mobile_review_audit
+                (log_id, previous_status, new_status, review_note, review_flags, decision_source, reviewed_by, reviewed_at, device_name)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (row_id, previous_status, normalized, note, review_flags_txt, decision_source, approved_by, reviewed_at, _safe_hostname()),
+            )
+            con.commit()
+        finally:
+            con.close()
+
+
+class MobileAttendanceTab(QWidget):
+    ACTION_LABELS = {'check_in': 'حضور', 'check_out': 'انصراف'}
+    STATUS_LABELS = {
+        'pending_review': 'معلق',
+        'pending': 'معلق',
+        'Pending': 'معلق',
+        'accepted': 'معتمد',
+        'approved': 'معتمد',
+        'Approved': 'معتمد',
+        'accepted_with_warning': 'مشتبه',
+        'suspicious': 'مشتبه',
+        'Suspicious': 'مشتبه',
+        'rejected': 'مرفوض',
+        'Rejected': 'مرفوض',
+        'Auto-Approved': 'اعتماد تلقائي',
+        'auto-approved': 'اعتماد تلقائي',
+    }
+
+    def __init__(self, current_user=None, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.current_user = current_user
+        self.svc = MobileAttendanceService()
+        self.svc.seed_demo_if_empty()
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+
+        filters = QFrame()
+        filters.setProperty('card', True)
+        fl = QHBoxLayout(filters)
+        fl.setContentsMargins(12, 12, 12, 12)
+        fl.setSpacing(8)
+
+        self.search = QLineEdit()
+        self.search.setPlaceholderText('بحث بالكود أو الاسم')
+        self.branch = QComboBox()
+        self.branch.addItem('الكل')
+        for b in MobileAccountService().list_branches():
+            self.branch.addItem(b)
+        self.status_filter = QComboBox()
+        self.status_filter.addItems(['الكل', 'معلق', 'معتمد', 'مرفوض', 'مشتبه', 'اعتماد تلقائي'])
+        self.action_filter = QComboBox()
+        self.action_filter.addItems(['الكل', 'حضور', 'انصراف'])
+        self.btn_refresh = QPushButton('تحديث')
+        self.btn_select_all = QPushButton('تحديد الكل')
+        self.btn_clear_selection = QPushButton('إلغاء التحديد')
+        self.btn_select_pending = QPushButton('تحديد المعلق')
+        self.btn_approve = QPushButton('اعتماد جماعي')
+        self.btn_flag = QPushButton('تعليم مشتبه')
+        self.btn_reject = QPushButton('رفض جماعي')
+        self.btn_smart = QPushButton('فحص ذكي جماعي')
+        self.btn_approve_weak = QPushButton('اعتماد بشرط GPS ضعيف')
+
+        fl.addWidget(self.search, 2)
+        fl.addWidget(self.branch, 1)
+        fl.addWidget(self.status_filter, 1)
+        fl.addWidget(self.action_filter, 1)
+        fl.addWidget(self.btn_refresh)
+        fl.addWidget(self.btn_select_all)
+        fl.addWidget(self.btn_clear_selection)
+        fl.addWidget(self.btn_select_pending)
+        fl.addWidget(self.btn_approve)
+        fl.addWidget(self.btn_flag)
+        fl.addWidget(self.btn_reject)
+        fl.addWidget(self.btn_smart)
+        fl.addWidget(self.btn_approve_weak)
+
+        kpi = QFrame()
+        kpi.setProperty('card', True)
+        kl = QHBoxLayout(kpi)
+        kl.setContentsMargins(12, 10, 12, 10)
+        kl.setSpacing(8)
+        self.kpi_total = QLabel('إجمالي الحركات: 0')
+        self.kpi_pending = QLabel('معلق: 0')
+        self.kpi_approved = QLabel('معتمد: 0')
+        self.kpi_suspicious = QLabel('مشتبه: 0')
+        self.kpi_rejected = QLabel('مرفوض: 0')
+        self.kpi_selected = QLabel('المحدد: 0')
+        for lbl in [self.kpi_total, self.kpi_pending, self.kpi_approved, self.kpi_suspicious, self.kpi_rejected, self.kpi_selected]:
+            lbl.setStyleSheet('font-weight:800;color:#0f172a;padding:4px 8px;')
+            kl.addWidget(lbl)
+        kl.addStretch(1)
+
+        self.table = QTableWidget(0, 14)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.setHorizontalHeaderLabels(['رقم', 'الكود', 'الاسم', 'الفرع', 'العملية', 'وقت السيرفر', 'GPS', 'الدقة', 'حالة الموقع', 'الحالة', 'مصدر القرار', 'علامات المراجعة', 'راجعها', 'ملاحظة'])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+
+        self.details = QLabel('اختر حركة لعرض التفاصيل')
+        self.details.setWordWrap(True)
+        self.details.setStyleSheet('color:#475569;font-weight:700;padding:6px 2px;')
+
+        root.addWidget(filters)
+        root.addWidget(kpi)
+        root.addWidget(self.details)
+        root.addWidget(self.table, 1)
+
+        self.btn_refresh.clicked.connect(self.load_data)
+        self.btn_select_all.clicked.connect(self.select_all_rows)
+        self.btn_clear_selection.clicked.connect(self.clear_selection)
+        self.btn_select_pending.clicked.connect(self.select_rows_by_status_pending)
+        self.search.returnPressed.connect(self.load_data)
+        self.branch.currentIndexChanged.connect(self.load_data)
+        self.status_filter.currentIndexChanged.connect(self.load_data)
+        self.action_filter.currentIndexChanged.connect(self.load_data)
+        self.btn_approve.clicked.connect(lambda: self.set_selected_status('Approved'))
+        self.btn_flag.clicked.connect(lambda: self.set_selected_status('Suspicious'))
+        self.btn_reject.clicked.connect(lambda: self.set_selected_status('Rejected'))
+        self.btn_smart.clicked.connect(self.apply_smart_review_to_selected)
+        self.btn_approve_weak.clicked.connect(self.approve_selected_with_warning)
+        self.table.itemSelectionChanged.connect(self.on_selection_changed)
+
+        self.load_data()
+        apply_local_popup_fix(self)
+
+    def _current_row_data(self):
+        row = self.table.currentRow()
+        if row < 0:
+            return None
+        item = self.table.item(row, 0)
+        return item.data(Qt.UserRole) if item else None
+
+    def _selected_rows_data(self) -> list[dict]:
+        rows: list[dict] = []
+        seen: set[int] = set()
+        model = self.table.selectionModel()
+        if model is not None:
+            for idx in model.selectedRows():
+                row_item = self.table.item(idx.row(), 0)
+                if not row_item:
+                    continue
+                data = dict(row_item.data(Qt.UserRole) or {})
+                try:
+                    row_id = int(data.get('id'))
+                except Exception:
+                    continue
+                if row_id not in seen:
+                    seen.add(row_id)
+                    rows.append(data)
+        if not rows:
+            current = self._current_row_data()
+            if current:
+                rows.append(dict(current))
+        return rows
+
+    def on_selection_changed(self):
+        self.refresh_details()
+        self.update_selection_kpi()
+
+    def update_selection_kpi(self):
+        self.kpi_selected.setText(f"المحدد: {len(self._selected_rows_data())}")
+
+    def update_kpis(self, rows):
+        rows_list = [dict(r) for r in rows]
+        total = len(rows_list)
+        def _count(status_name: str) -> int:
+            return sum(1 for r in rows_list if self.svc.normalize_status(r.get('status') or '') == status_name)
+        self.kpi_total.setText(f"إجمالي الحركات: {total}")
+        self.kpi_pending.setText(f"معلق: {_count('Pending')}")
+        self.kpi_approved.setText(f"معتمد: {_count('Approved') + _count('Auto-Approved')}")
+        self.kpi_suspicious.setText(f"مشتبه: {_count('Suspicious')}")
+        self.kpi_rejected.setText(f"مرفوض: {_count('Rejected')}")
+        self.update_selection_kpi()
+
+    def select_all_rows(self):
+        self.table.selectAll()
+        self.update_selection_kpi()
+
+    def clear_selection(self):
+        self.table.clearSelection()
+        self.update_selection_kpi()
+
+    def select_rows_by_status_pending(self):
+        self.table.clearSelection()
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 9)
+            if item and item.text().strip() == 'معلق':
+                self.table.selectRow(row)
+        self.update_selection_kpi()
+
+    def _confirm_bulk_action(self, action_title: str, count: int) -> bool:
+        if count <= 0:
+            QMessageBox.warning(self, 'حضور الموبايل', 'حدد صفًا واحدًا على الأقل')
+            return False
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowTitle('تأكيد العملية')
+        msg.setText(f'سيتم تنفيذ: {action_title}')
+        msg.setInformativeText(f'عدد الحركات المحددة: {count}')
+        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        msg.button(QMessageBox.Yes).setText('تأكيد')
+        msg.button(QMessageBox.No).setText('إلغاء')
+        return msg.exec() == QMessageBox.Yes
+
+    def load_data(self):
+        rows = self.svc.list_rows(
+            search=self.search.text(),
+            branch=self.branch.currentText(),
+            status_filter=self.status_filter.currentText(),
+            action_filter=self.action_filter.currentText(),
+        )
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            gps_txt = 'متاح' if int(r['gps_enabled'] or 0) else 'غير متاح'
+            acc_txt = '-' if r['accuracy'] in (None, '') else str(r['accuracy'])
+            raw = dict(r)
+            status_raw = self.svc.normalize_status(raw.get('status'))
+            status_txt = self.STATUS_LABELS.get(status_raw, status_raw)
+            review_by = raw.get('reviewed_by') or raw.get('approved_by') or '-'
+            review_note = raw.get('review_note') or raw.get('rejection_reason') or ''
+            decision_source = raw.get('decision_source') or '-'
+            review_flags = raw.get('review_flags') or '-'
+            vals = [
+                raw['id'], raw['employee_code'], raw['employee_name'] or '', raw['branch'] or '',
+                self.ACTION_LABELS.get(raw['action_type'], raw['action_type']), raw['server_time'] or '',
+                gps_txt, acc_txt, raw['location_status'] or '', status_txt, decision_source, review_flags, review_by, review_note
+            ]
+            status_color = {
+                'Approved': QColor('#d1fae5'),
+                'Rejected': QColor('#fee2e2'),
+                'Pending': QColor('#fef3c7'),
+                'Suspicious': QColor('#fde68a'),
+                'Auto-Approved': QColor('#bfdbfe'),
+            }.get(status_raw)
+            for j, v in enumerate(vals):
+                item = QTableWidgetItem(str(v))
+                if j == 0:
+                    raw['status'] = status_raw
+                    item.setData(Qt.UserRole, raw)
+                if status_color is not None:
+                    item.setBackground(status_color)
+                self.table.setItem(i, j, item)
+        self.update_kpis(rows)
+        if rows:
+            self.table.selectRow(0)
+        else:
+            self.details.setText('لا توجد حركات مطابقة للفلاتر الحالية')
+
+    def refresh_details(self):
+        data = self._current_row_data()
+        if not data:
+            self.details.setText('اختر حركة لعرض التفاصيل')
+            return
+        suggested_status, suggested_note, suggested_flags = self.svc.smart_suggestion(data)
+        lines = [
+            f"الموظف: {data.get('employee_name') or ''} | الكود: {data.get('employee_code') or ''} | الفرع: {data.get('branch') or ''}",
+            f"العملية: {self.ACTION_LABELS.get(data.get('action_type'), data.get('action_type'))} | الوقت: {data.get('server_time') or ''} | الحالة: {self.STATUS_LABELS.get(data.get('status'), data.get('status'))}",
+            f"GPS: {'متاح' if int(data.get('gps_enabled') or 0) else 'غير متاح'} | Lat: {data.get('latitude')} | Lng: {data.get('longitude')} | Accuracy: {data.get('accuracy')} | Location: {data.get('location_status') or ''}",
+            f"المراجعة: {data.get('reviewed_by') or data.get('approved_by') or '-'} | وقت المراجعة: {data.get('reviewed_at') or data.get('approved_at') or '-'}",
+            f"اقتراح الفحص الذكي: {self.STATUS_LABELS.get(suggested_status, suggested_status)} | {suggested_note}",
+            f"علامات المراجعة: {'، '.join(suggested_flags) if suggested_flags else 'لا توجد'}",
+            f"ملاحظة: {data.get('review_note') or data.get('rejection_reason') or '-'}",
+        ]
+        self.details.setText("\n".join(lines))
+
+    def set_selected_status(self, status: str):
+        rows = self._selected_rows_data()
+        if not rows:
+            QMessageBox.warning(self, 'حضور الموبايل', 'اختر حركة أولًا')
+            return
+        approved_by = getattr(self.current_user, 'username', None) or getattr(self.current_user, 'name', None) or 'admin'
+        normalized = self.svc.normalize_status(status)
+        reason = self.svc.review_note_for_status(normalized)
+        for data in rows:
+            self.svc.set_status(int(data['id']), normalized, str(approved_by), reason, decision_source='manual')
+        QMessageBox.information(self, 'حضور الموبايل', f'تم تحديث حالة {len(rows)} حركة')
+        self.load_data()
+
+    def apply_smart_review_to_selected(self):
+        rows = self._selected_rows_data()
+        if not rows:
+            QMessageBox.warning(self, 'حضور الموبايل', 'اختر حركة أولًا')
+            return
+        approved_by = getattr(self.current_user, 'username', None) or getattr(self.current_user, 'name', None) or 'admin'
+        statuses: list[str] = []
+        for data in rows:
+            suggested_status, suggested_note, suggested_flags = self.svc.smart_suggestion(data)
+            statuses.append(suggested_status)
+            self.svc.set_status(int(data['id']), suggested_status, str(approved_by), suggested_note, review_flags=suggested_flags, decision_source='smart_engine')
+        QMessageBox.information(self, 'حضور الموبايل', f'تم تطبيق الفحص الذكي على {len(rows)} حركة')
+        self.load_data()
+
+    def approve_selected_with_warning(self):
+        rows = self._selected_rows_data()
+        if not rows:
+            QMessageBox.warning(self, 'حضور الموبايل', 'اختر حركة أولًا')
+            return
+        approved_by = getattr(self.current_user, 'username', None) or getattr(self.current_user, 'name', None) or 'admin'
+        applied = 0
+        for data in rows:
+            suggested_status, suggested_note, suggested_flags = self.svc.smart_suggestion(data)
+            if 'GPS غير مفعل' in suggested_flags or 'إشارة GPS ضعيفة' in suggested_flags or 'دقة GPS ضعيفة' in suggested_flags or 'دقة GPS ضعيفة جدًا' in suggested_flags:
+                note = 'تم الاعتماد بشرط رغم ملاحظات GPS: ' + ('، '.join(suggested_flags) if suggested_flags else 'GPS ضعيف')
+                self.svc.set_status(int(data['id']), 'Approved', str(approved_by), note, review_flags=suggested_flags, decision_source='conditional_approve')
+                applied += 1
+        if applied == 0:
+            QMessageBox.information(self, 'حضور الموبايل', 'لا توجد حركات GPS ضعيف ضمن التحديد الحالي')
+            return
+        QMessageBox.information(self, 'حضور الموبايل', f'تم الاعتماد المشروط لعدد {applied} حركة')
+        self.load_data()
+
+
+class MobileApiSettingsTab(QWidget):
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        settings = MobileSettingsStore.load()
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(14, 14, 14, 14)
+        root.setSpacing(12)
+
+        card = QFrame()
+        card.setProperty("card", True)
+        form = QFormLayout(card)
+        form.setContentsMargins(16, 16, 16, 16)
+        form.setSpacing(10)
+
+        self.base_url = QLineEdit(settings.base_url)
+        self.timeout = QLineEdit(str(settings.timeout))
+        self.admin_token = QLineEdit(settings.admin_token)
+        self.admin_token.setEchoMode(QLineEdit.Password)
+        self.status_lbl = QLabel("جاهز")
+        self.status_lbl.setStyleSheet("font-weight:800;")
+
+        form.addRow("API Base URL", self.base_url)
+        form.addRow("Timeout (sec)", self.timeout)
+        form.addRow("Admin Token", self.admin_token)
+        form.addRow("الحالة", self.status_lbl)
+
+        btns = QHBoxLayout()
+        self.btn_test = QPushButton("اختبار الاتصال")
+        self.btn_save = QPushButton("حفظ الإعدادات")
+        btns.addWidget(self.btn_test)
+        btns.addWidget(self.btn_save)
+        btns.addStretch(1)
+        form.addRow(btns)
+
+        hint = QLabel("يرتبط هذا القسم بخدمة HR Mobile API. اليوزر الرسمي للموبايل هو كود الموظف.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#64748b;font-weight:700;")
+
+        root.addWidget(card)
+        root.addWidget(hint)
+        root.addStretch(1)
+
+        self.btn_test.clicked.connect(self.test_connection)
+        self.btn_save.clicked.connect(self.save_settings)
+        apply_local_popup_fix(self)
+
+    def _settings(self) -> MobileSettings:
+        try:
+            timeout = max(1, int(self.timeout.text().strip() or "5"))
+        except Exception:
+            timeout = 5
+        return MobileSettings(
+            base_url=self.base_url.text().strip() or "http://127.0.0.1:8000",
+            timeout=timeout,
+            admin_token=self.admin_token.text().strip(),
+        )
+
+    def save_settings(self):
+        MobileSettingsStore.save(self._settings())
+        self.status_lbl.setText("تم الحفظ ✅")
+
+    def test_connection(self):
+        s = self._settings()
+        try:
+            r = requests.get(f"{s.base_url.rstrip('/')}/health", timeout=s.timeout)
+            if r.status_code == 200:
+                self.status_lbl.setText("متصل ✅")
+            else:
+                self.status_lbl.setText(f"فشل ❌ ({r.status_code})")
+        except Exception as exc:
+            self.status_lbl.setText(f"فشل ❌ ({type(exc).__name__})")
+
+
+class MobileAccountsTab(QWidget):
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.svc = MobileAccountService()
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+
+        filters = QFrame()
+        filters.setProperty("card", True)
+        fl = QHBoxLayout(filters)
+        fl.setContentsMargins(12, 12, 12, 12)
+        fl.setSpacing(8)
+
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("بحث بالكود أو الاسم")
+        self.branch = QComboBox()
+        self.branch.addItem("الكل")
+        for b in self.svc.list_branches():
+            self.branch.addItem(b)
+        self.enabled_filter = QComboBox()
+        self.enabled_filter.addItems(["الكل", "مفعل فقط", "غير مفعل فقط"])
+        self.btn_refresh = QPushButton("تحديث")
+        self.btn_create = QPushButton("إنشاء حساب")
+        self.btn_enable = QPushButton("تفعيل")
+        self.btn_disable = QPushButton("تعطيل")
+        self.btn_reset = QPushButton("Reset Password")
+        self.btn_force = QPushButton("فرض تغيير كلمة المرور")
+
+        fl.addWidget(self.search, 2)
+        fl.addWidget(self.branch, 1)
+        fl.addWidget(self.enabled_filter, 1)
+        fl.addWidget(self.btn_refresh)
+        fl.addWidget(self.btn_create)
+        fl.addWidget(self.btn_enable)
+        fl.addWidget(self.btn_disable)
+        fl.addWidget(self.btn_reset)
+        fl.addWidget(self.btn_force)
+
+        self.table = QTableWidget(0, 9)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.setHorizontalHeaderLabels([
+            "الكود", "الاسم", "الفرع", "الوظيفة", "موبايل مفعل", "الحساب نشط",
+            "تغيير كلمة المرور", "آخر دخول", "الحالة"
+        ])
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Stretch)
+
+        note = QLabel("اليوزر الرسمي لدخول الموظف على الموبايل هو كود الموظف نفسه.")
+        note.setStyleSheet("color:#64748b;font-weight:700;")
+
+        root.addWidget(filters)
+        root.addWidget(note)
+        root.addWidget(self.table, 1)
+
+        self.btn_refresh.clicked.connect(self.load_data)
+        self.search.returnPressed.connect(self.load_data)
+        self.branch.currentIndexChanged.connect(self.load_data)
+        self.enabled_filter.currentIndexChanged.connect(self.load_data)
+        self.btn_create.clicked.connect(self.create_account)
+        self.btn_enable.clicked.connect(lambda: self.toggle_selected(True))
+        self.btn_disable.clicked.connect(lambda: self.toggle_selected(False))
+        self.btn_reset.clicked.connect(self.reset_selected_password)
+        self.btn_force.clicked.connect(self.force_selected_password_change)
+
+        self.load_data()
+        apply_local_popup_fix(self)
+
+    def _current_row_data(self):
+        row = self.table.currentRow()
+        if row < 0:
+            return None
+        data = self.table.item(row, 0).data(Qt.UserRole)
+        return data
+
+    def on_selection_changed(self):
+        self.refresh_details()
+        self.update_selection_kpi()
+
+    def update_selection_kpi(self):
+        self.kpi_selected.setText(f"المحدد: {len(self._selected_rows_data())}")
+
+    def update_kpis(self, rows):
+        rows_list = [dict(r) for r in rows]
+        total = len(rows_list)
+        def _count(status_name: str) -> int:
+            return sum(1 for r in rows_list if self.svc.normalize_status(r.get('status') or '') == status_name)
+        self.kpi_total.setText(f"إجمالي الحركات: {total}")
+        self.kpi_pending.setText(f"معلق: {_count('Pending')}")
+        self.kpi_approved.setText(f"معتمد: {_count('Approved') + _count('Auto-Approved')}")
+        self.kpi_suspicious.setText(f"مشتبه: {_count('Suspicious')}")
+        self.kpi_rejected.setText(f"مرفوض: {_count('Rejected')}")
+        self.update_selection_kpi()
+
+    def select_all_rows(self):
+        self.table.selectAll()
+        self.update_selection_kpi()
+
+    def clear_selection(self):
+        self.table.clearSelection()
+        self.update_selection_kpi()
+
+    def select_rows_by_status_pending(self):
+        self.table.clearSelection()
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 9)
+            if item and item.text().strip() == 'معلق':
+                self.table.selectRow(row)
+        self.update_selection_kpi()
+
+    def _confirm_bulk_action(self, action_title: str, count: int) -> bool:
+        if count <= 0:
+            QMessageBox.warning(self, 'حضور الموبايل', 'حدد صفًا واحدًا على الأقل')
+            return False
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Question)
+        msg.setWindowTitle('تأكيد العملية')
+        msg.setText(f'سيتم تنفيذ: {action_title}')
+        msg.setInformativeText(f'عدد الحركات المحددة: {count}')
+        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        msg.button(QMessageBox.Yes).setText('تأكيد')
+        msg.button(QMessageBox.No).setText('إلغاء')
+        return msg.exec() == QMessageBox.Yes
+
+    def load_data(self):
+        rows = self.svc.list_accounts(
+            search=self.search.text(),
+            branch=self.branch.currentText(),
+            enabled_filter=self.enabled_filter.currentText(),
+        )
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            state_txt = "له حساب" if r["account_id"] else "بدون حساب"
+            vals = [
+                r["employee_code"],
+                r["employee_name"],
+                r["branch"],
+                r["job_title"],
+                "نعم" if int(r["mobile_enabled"] or 0) else "لا",
+                "نعم" if int(r["account_active"] or 0) else "لا",
+                "مطلوب" if int(r["must_change_password"] or 0) else "لا",
+                r["last_login_at"] or "-",
+                state_txt,
+            ]
+            for j, v in enumerate(vals):
+                item = QTableWidgetItem(str(v))
+                if j == 0:
+                    item.setData(Qt.UserRole, dict(r))
+                self.table.setItem(i, j, item)
+        if rows:
+            self.table.selectRow(0)
+
+    def create_account(self):
+        data = self._current_row_data()
+        if not data:
+            QMessageBox.warning(self, "حسابات الموبايل", "اختر موظفًا أولًا")
+            return
+        if data.get("account_id"):
+            QMessageBox.information(self, "حسابات الموبايل", "هذا الموظف لديه حساب بالفعل")
+            return
+        try:
+            password = self.svc.create_account(int(data["employee_id"]), str(data["employee_code"]))
+            QMessageBox.information(
+                self,
+                "تم إنشاء الحساب",
+                f"تم إنشاء حساب موبايل بنجاح.\n\nاليوزر: {data['employee_code']}\nالباسورد المؤقت: {password}\n\nسيُطلب من الموظف تغييرها عند أول دخول.",
+            )
+            self.load_data()
+        except Exception as exc:
+            QMessageBox.critical(self, "خطأ", str(exc))
+
+    def toggle_selected(self, enabled: bool):
+        data = self._current_row_data()
+        if not data or not data.get("account_id"):
+            QMessageBox.warning(self, "حسابات الموبايل", "اختر موظفًا لديه حساب أولًا")
+            return
+        self.svc.set_enabled(str(data["employee_code"]), enabled)
+        self.load_data()
+
+    def reset_selected_password(self):
+        data = self._current_row_data()
+        if not data or not data.get("account_id"):
+            QMessageBox.warning(self, "حسابات الموبايل", "اختر موظفًا لديه حساب أولًا")
+            return
+        password = self.svc.reset_password(str(data["employee_code"]))
+        QMessageBox.information(
+            self,
+            "Reset Password",
+            f"تمت إعادة تعيين كلمة المرور.\n\nاليوزر: {data['employee_code']}\nالباسورد المؤقت: {password}",
+        )
+        self.load_data()
+
+    def force_selected_password_change(self):
+        data = self._current_row_data()
+        if not data or not data.get("account_id"):
+            QMessageBox.warning(self, "حسابات الموبايل", "اختر موظفًا لديه حساب أولًا")
+            return
+        self.svc.force_password_change(str(data["employee_code"]), True)
+        QMessageBox.information(self, "حسابات الموبايل", "تم تفعيل إجبار تغيير كلمة المرور")
+        self.load_data()
+
+
+class MobileCenterTab(QWidget):
+    def __init__(self, session_factory=None, current_user=None, parent: QWidget | None = None):
+        super().__init__(parent)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(10, 10, 10, 10)
+        root.setSpacing(10)
+
+        header = QLabel("HR Mobile Center")
+        header.setStyleSheet("font-size:18px;font-weight:900;color:#0f172a;")
+        sub = QLabel("إعدادات ربط الـ API وإدارة حسابات دخول الموظفين للموبايل باستخدام كود الموظف كيوزر رسمي.")
+        sub.setWordWrap(True)
+        sub.setStyleSheet("color:#64748b;font-weight:700;")
+
+        tabs = QTabWidget()
+        self.tabs = tabs
+        tabs.addTab(LazyMobileTab(lambda: MobileApiSettingsTab()), "إعدادات الربط")
+        tabs.addTab(LazyMobileTab(lambda: MobileAccountsTab()), "حسابات الموبايل")
+        tabs.addTab(LazyMobileTab(lambda: MobileRequestsTab(current_user=current_user)), "طلبات الموبايل")
+        tabs.addTab(LazyMobileTab(lambda: MobileAttendanceTab(current_user=current_user)), "حضور الموبايل")
+
+        def _ensure_current_loaded(index: int):
+            widget = tabs.widget(index)
+            if widget is not None and hasattr(widget, 'ensure_loaded'):
+                widget.ensure_loaded()
+
+        tabs.currentChanged.connect(_ensure_current_loaded)
+        _ensure_current_loaded(0)
+        apply_local_popup_fix(self)
+
+        root.addWidget(header)
+        root.addWidget(sub)
+        root.addWidget(tabs, 1)

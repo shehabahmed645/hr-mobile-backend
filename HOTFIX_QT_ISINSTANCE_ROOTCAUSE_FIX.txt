@@ -1,0 +1,22 @@
+HR System Pro — Root Cause Hotfix for qt_isinstance warnings
+
+What was fixed:
+- Removed the real cause of repeated qt_isinstance warnings without hiding them.
+- Replaced unsafe tuple usage in PySide6 findChildren(...) calls inside ui_main.py with a safe helper that queries each widget class separately.
+- Stopped suppressing qt_isinstance warnings in main.py so the fix is transparent and not hiding anything.
+
+Why this happened:
+- Some PySide6 builds emit warnings when findChildren() receives a tuple of classes.
+- The warnings looked like:
+  qt_isinstance(... typing.Type[~PlaceholderType])
+  Subscripted generics cannot be used with class and instance checks
+
+Files changed:
+- ui_main.py
+- main.py
+
+Safety:
+- No screen logic was changed.
+- No data logic was changed.
+- No features were removed.
+- No global hooks/timers were added.

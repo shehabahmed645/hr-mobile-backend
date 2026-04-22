@@ -1,0 +1,19 @@
+PHASE M8.7 — DEPLOYMENT HARDENING / EXTERNAL ACCESS RUNBOOK
+
+Additive only. UI untouched.
+
+Added:
+- .env.mobile_backend.production.example
+- nginx_mobile_backend_example.conf
+- RUN_MOBILE_BACKEND_EXTERNAL.ps1
+- RUN_MOBILE_BACKEND_EXTERNAL.bat
+- M8_7_DEPLOYMENT_HARDENING_RUNBOOK.txt
+
+Backend updates:
+- GET /admin/mobile/deployment/readiness
+- GET /admin/mobile/deployment/checklist
+
+Purpose:
+- Prepare secure external/mobile access
+- Document safe deployment path
+- Keep stable desktop UI unchanged

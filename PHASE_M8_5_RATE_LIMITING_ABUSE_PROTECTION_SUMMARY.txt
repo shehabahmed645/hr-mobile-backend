@@ -1,0 +1,23 @@
+PHASE M8.5 — RATE LIMITING + ABUSE PROTECTION
+
+Additive only. UI untouched.
+
+Added backend protections:
+- Request rate limiting middleware per IP + endpoint
+- Security events table: mobile_security_events
+- Login abuse tracking
+- Temporary lock after repeated failed logins
+- Security event logging:
+  * login_success
+  * login_failed
+  * login_locked
+  * rate_limited
+- Admin endpoint:
+  GET /admin/mobile/security/events
+
+Updated:
+- .env.mobile_backend.example with rate limit settings
+
+Notes:
+- This phase is backend-only and preserves locked UI baseline.
+- It prepares the system for safer external exposure.

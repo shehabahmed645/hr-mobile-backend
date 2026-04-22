@@ -1,0 +1,10 @@
+EXPORT V3 + GLOBAL FONT SCALE APPLIED
+
+Applied safely on stable baseline:
+- PDF export V3 visual upgrade: larger fonts, smaller logo, smarter table width distribution, cleaner A4 density.
+- Excel export font sizes/column widths increased for readability.
+- Added visible Settings control for global UI font scale (90% - 150%).
+- Saving font scale persists in AppSetting key: ui_font_scale_percent.
+- Font scale now applies on startup and after settings save/preview.
+
+No business data tables were modified by this patch.

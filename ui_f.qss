@@ -1,0 +1,49 @@
+
+/* ===== UI-F: Micro Animations + Smooth Transitions ===== */
+
+/* Subtle hover lift feel */
+QPushButton, QToolButton {
+    transition: background-color 140ms ease;
+}
+
+QPushButton:hover, QToolButton:hover {
+    background-color: rgba(255,255,255,0.08);
+}
+
+/* Softer pressed */
+QPushButton:pressed, QToolButton:pressed {
+    background-color: rgba(59,130,246,0.14);
+}
+
+/* Tabs smoother feel */
+QTabBar::tab {
+    min-height: 34px;
+    padding: 6px 14px;
+    border-radius: 10px;
+    margin: 2px;
+}
+QTabBar::tab:selected {
+    background: rgba(59,130,246,0.16);
+}
+QTabBar::tab:hover {
+    background: rgba(255,255,255,0.05);
+}
+
+/* Scrollbars cleaner */
+QScrollBar:vertical, QScrollBar:horizontal {
+    background: transparent;
+    border: none;
+}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+    border-radius: 6px;
+    background: rgba(148,163,184,0.28);
+    min-height: 26px;
+    min-width: 26px;
+}
+QScrollBar::handle:hover {
+    background: rgba(148,163,184,0.42);
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    border: none;
+    background: transparent;
+}

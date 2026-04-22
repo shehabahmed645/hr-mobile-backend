@@ -1,0 +1,13 @@
+Day20 + Installments Parity Fix v2
+
+What was corrected:
+- Monthly carried-loan installments that belong to the Day20 report are now forced into the MANUAL bucket in the branch payment-method summaries.
+- The original Day20 advance row still stays net of installment deduction.
+- Fawry commission remains separate and untouched.
+
+Why:
+- Business rule: installment is recorded as a manual Day20 amount on the employee, while the deduction is taken from the gross Day20 amount (including commission handling).
+- The previous patch incorrectly added carried installments back using employee salary type, which could place them under Fawry/Visa instead of Manual.
+
+Files changed:
+- ui_main.py

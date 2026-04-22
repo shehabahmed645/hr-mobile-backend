@@ -1,0 +1,22 @@
+FINAL PRE-MOBILE CHECKLIST
+
+[ ] Desktop opens with no crash
+[ ] No tabs/screens disappeared
+[ ] HR Mobile Center intact
+[ ] Admin API tab intact
+[ ] Sync Monitor opens
+[ ] Mobile Accounts opens
+[ ] Devices & Tokens opens
+[ ] Broadcast Center opens
+[ ] Requests tab opens
+[ ] Attendance tab opens
+[ ] Audit/Review tab opens
+[ ] Statement/Payslip bridge opens
+[ ] Backend runs on local host
+[ ] /health ok
+[ ] /admin/mobile/system/startup-check ok
+[ ] /admin/mobile/system/status ok
+[ ] /admin/mobile/deployment/readiness ok
+[ ] /admin/mobile/security/summary ok
+[ ] Pre-mobile validation script passes
+[ ] Baseline freeze approved before mobile app implementation

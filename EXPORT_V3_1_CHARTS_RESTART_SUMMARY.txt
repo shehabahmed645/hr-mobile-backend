@@ -1,0 +1,17 @@
+EXPORT V3.1 FIX PACK
+
+Applied:
+- Improved PDF export table sizing and larger export fonts.
+- Smaller logo and fuller table usage across page.
+- Larger Excel export fonts and wider columns.
+- Added Settings button to restart the program directly.
+- Kept font scale setting and save/load behavior.
+- Added chart image insertion into Excel for Pilot Analytics and Advance Analytics.
+- Added multi-page PDF export with chart pages + table pages for Pilot Analytics and Advance Analytics.
+- Enlarged custom chart text rendering to better follow global UI font scale.
+
+Please test:
+- Settings > save font size > Restart button.
+- Pilot Analytics: Excel + PDF exports.
+- Advance Analytics: Excel + PDF exports.
+- Normal table PDF exports from other screens.

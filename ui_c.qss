@@ -1,0 +1,60 @@
+
+/* ===== UI-C: Charts + Layout Master Pass ===== */
+
+/* Section / card containers */
+QGroupBox, QFrame[frameShape="4"] {
+    border-radius: 18px;
+}
+
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+
+QWidget#centralwidget, QMainWindow, QWidget {
+    selection-background-color: rgba(59,130,246,0.20);
+}
+
+/* Chart cards */
+QChartView {
+    border-radius: 18px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 10px;
+}
+
+/* Softer blocks */
+QFrame {
+    border-radius: 16px;
+}
+
+/* Welcome / dashboard style buttons */
+QPushButton {
+    min-height: 34px;
+    border-radius: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+/* Cleaner section titles */
+QLabel {
+    padding-top: 1px;
+    padding-bottom: 1px;
+}
+
+/* Tables inside cards feel less cramped */
+QTableWidget {
+    border-radius: 14px;
+    padding: 4px;
+}
+
+/* Splitter handles subtle */
+QSplitter::handle {
+    background: transparent;
+}
+QSplitter::handle:horizontal {
+    width: 8px;
+}
+QSplitter::handle:vertical {
+    height: 8px;
+}

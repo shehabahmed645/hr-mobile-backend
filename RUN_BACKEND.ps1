@@ -1,0 +1,3 @@
+Set-Location $PSScriptRoot
+py -m pip install -r requirements.txt
+py -m uvicorn mobile_backend.main:app --host 0.0.0.0 --port 8000

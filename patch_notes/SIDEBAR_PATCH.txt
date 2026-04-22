@@ -1,0 +1,15 @@
+
+# ===== Sidebar integration patch =====
+# Add this inside ui_main.py after other sidebar buttons
+
+from plugins.attendance_daily.attendance_daily_ui import AttendanceDaily
+
+def open_daily_attendance(self):
+    self.attendance_window = AttendanceDaily()
+    self.attendance_window.show()
+
+# Sidebar button example
+self.btn_daily_attendance = QPushButton("تسجيل الحضور اليومى")
+self.btn_daily_attendance.clicked.connect(self.open_daily_attendance)
+self.sidebar_layout.addWidget(self.btn_daily_attendance)
+

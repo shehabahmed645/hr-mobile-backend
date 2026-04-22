@@ -1,0 +1,131 @@
+
+/* ===== UI-H: Phase 2.3.2 Clean Theme Rebuild ===== */
+QMainWindow, QDialog {
+    background: #f6f8fc;
+    color: #0f172a;
+}
+QFrame, QGroupBox {
+    background: transparent;
+    border: none;
+}
+QLabel, QCheckBox, QRadioButton {
+    color: #0f172a;
+    background: transparent;
+}
+QScrollArea, QAbstractScrollArea { border: none; background: transparent; }
+QPushButton, QToolButton {
+    min-height: 36px;
+    border-radius: 11px;
+    padding: 0 14px;
+    background: #ffffff;
+    border: 1px solid #d9e2ec;
+    color: #12343b;
+    font-weight: 700;
+}
+QPushButton:hover, QToolButton:hover {
+    background: #f8fbff;
+    border-color: #bdd2e3;
+}
+QLineEdit, QTextEdit, QPlainTextEdit, QDateEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #d9e2ec;
+    border-radius: 10px;
+    padding: 6px 10px;
+    min-height: 34px;
+}
+QLineEdit::placeholder, QTextEdit::placeholder, QPlainTextEdit::placeholder { color: #94a3b8; }
+QTableWidget, QTableView {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #dde6ef;
+    border-radius: 12px;
+    gridline-color: #ecf1f5;
+    alternate-background-color: #f8fbff;
+    selection-background-color: #dbeafe;
+    selection-color: #0f172a;
+}
+QHeaderView::section {
+    min-height: 34px;
+    padding: 6px 8px;
+    background: #335ca8;
+    color: #ffffff;
+    border: none;
+    font-weight: 800;
+}
+QMenu {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #dbe7ee;
+    border-radius: 12px;
+    padding: 8px;
+}
+QMenu::item:selected {
+    background: #e8f1ff;
+    color: #1d4ed8;
+}
+#sidebar {
+    background: #f8fbff;
+    border: 1px solid #dce6f0;
+    border-radius: 18px;
+}
+QPushButton#sideBtn {
+    background: transparent;
+    color: #0f172a;
+    border: 1px solid transparent;
+    text-align: right;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 12px;
+    min-height: 42px;
+}
+QPushButton#sideBtn:hover { background: #edf5ff; border-color: #d7e4ee; color: #0f766e; }
+QPushButton#sideBtn:checked { background: #dbeafe; color: #0f172a; border: 1px solid #bfdbfe; }
+#globalTopbar {
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 rgba(15,23,42,0.98), stop:0.55 rgba(24,41,73,0.97), stop:1 rgba(17,24,39,0.96));
+    border: 1px solid rgba(15,23,42,0.08);
+    border-radius: 18px;
+}
+#globalTopTitle { color: #f8fafc; }
+#globalTopSub { color: #cbd5e1; }
+
+
+/* ===== Global Light Popups / Dropdowns ===== */
+QComboBox QAbstractItemView,
+QDateEdit QAbstractItemView,
+QListView,
+QAbstractItemView {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #d9e2ec;
+    selection-background-color: #dbeafe;
+    selection-color: #0f172a;
+    outline: none;
+}
+QMenu, QToolTip, QMessageBox, QMessageBox QWidget {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #dbe7ee;
+}
+QMenu::item {
+    background: transparent;
+    padding: 9px 16px;
+    margin: 2px 4px;
+    border-radius: 8px;
+}
+QMenu::item:selected {
+    background: #e8f1ff;
+    color: #1d4ed8;
+}
+QMessageBox QPushButton {
+    background: #ffffff;
+    color: #12343b;
+    border: 1px solid #d9e2ec;
+}
+QCalendarWidget QWidget,
+QCalendarWidget QTableView,
+QCalendarWidget QMenu {
+    background: #ffffff;
+    color: #0f172a;
+}

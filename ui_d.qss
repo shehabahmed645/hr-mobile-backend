@@ -1,0 +1,110 @@
+
+/* ===== UI-D: Sidebar + Topbar Premium Pass ===== */
+
+/* General surfaces */
+QMainWindow, QWidget {
+    outline: none;
+}
+
+/* Left navigation / side containers */
+QFrame#sidebar,
+QWidget#sidebar,
+QFrame#leftSidebar,
+QWidget#leftSidebar,
+QFrame#navPanel,
+QWidget#navPanel,
+QFrame#sidePanel,
+QWidget#sidePanel {
+    background: rgba(15, 23, 42, 0.96);
+    border-right: 1px solid rgba(255,255,255,0.05);
+    border-top-right-radius: 18px;
+    border-bottom-right-radius: 18px;
+}
+
+/* Top bar / header containers */
+QFrame#topbar,
+QWidget#topbar,
+QFrame#headerBar,
+QWidget#headerBar,
+QFrame#toolbarFrame,
+QWidget#toolbarFrame,
+QFrame#topToolbar,
+QWidget#topToolbar {
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 16px;
+}
+
+/* Navigation buttons */
+QPushButton[nav="true"],
+QToolButton[nav="true"],
+QPushButton#navButton,
+QToolButton#navButton {
+    min-height: 38px;
+    border-radius: 12px;
+    padding: 0 14px;
+    text-align: right;
+    font-weight: 600;
+    background: transparent;
+    border: 1px solid transparent;
+}
+
+QPushButton[nav="true"]:hover,
+QToolButton[nav="true"]:hover,
+QPushButton#navButton:hover,
+QToolButton#navButton:hover {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+QPushButton[nav="true"]:checked,
+QToolButton[nav="true"]:checked,
+QPushButton[active="true"],
+QToolButton[active="true"] {
+    background: rgba(59,130,246,0.18);
+    border: 1px solid rgba(59,130,246,0.28);
+}
+
+/* Toolbar buttons */
+QPushButton[toolbar="true"],
+QToolButton[toolbar="true"],
+QPushButton#toolbarButton,
+QToolButton#toolbarButton {
+    min-height: 34px;
+    border-radius: 11px;
+    padding: 0 12px;
+    font-weight: 600;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+}
+QPushButton[toolbar="true"]:hover,
+QToolButton[toolbar="true"]:hover,
+QPushButton#toolbarButton:hover,
+QToolButton#toolbarButton:hover {
+    background: rgba(255,255,255,0.08);
+}
+
+/* Search and top inputs */
+QLineEdit[headerSearch="true"],
+QLineEdit#headerSearch,
+QComboBox[headerFilter="true"],
+QDateEdit[headerFilter="true"] {
+    min-height: 34px;
+    border-radius: 11px;
+    padding: 0 12px;
+    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* Softer separators */
+QFrame[separator="true"] {
+    background: rgba(148, 163, 184, 0.22);
+    min-height: 1px;
+    max-height: 1px;
+    border: none;
+}
+
+/* Keep tables/content clear */
+QTableWidget, QTabWidget::pane, QGroupBox {
+    margin-top: 2px;
+}

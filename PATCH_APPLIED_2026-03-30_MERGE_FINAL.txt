@@ -1,0 +1,5 @@
+Merged final package includes:
+- attendance guards + date correction + attendance audit log screen
+- alerts split health/id with status colors, filter, exports
+- employee requires_health_cert toggle and persistence
+- sidebar width/scroll/button polish

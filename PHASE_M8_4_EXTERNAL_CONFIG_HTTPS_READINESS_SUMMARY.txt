@@ -1,0 +1,21 @@
+PHASE M8.4 — EXTERNAL CONFIG + HTTPS READINESS
+
+Additive only. No UI files were modified.
+
+Added:
+- mobile_backend/config.py
+- .env.mobile_backend.example
+- M8_4_DEPLOYMENT_NOTES.ps1
+
+Backend updates:
+- Centralized backend settings loading from environment
+- CORS middleware
+- Security headers middleware
+- Max request size guard
+- /admin/mobile/config endpoint
+- FastAPI title bound to settings.app_name
+
+Notes:
+- This phase prepares the backend for secure external deployment.
+- Actual HTTPS termination should be done later behind reverse proxy / tunnel / self-hosted gateway.
+- UI remains locked and untouched.

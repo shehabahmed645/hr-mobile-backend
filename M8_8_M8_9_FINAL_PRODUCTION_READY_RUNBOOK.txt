@@ -1,0 +1,25 @@
+PHASE M8.8 + M8.9 — FINAL SECURITY + PRODUCTION READINESS
+
+Additive only. UI untouched.
+
+What was added:
+- Production guard middleware
+- Optional IP whitelist enforcement
+- Suspicious activity logging
+- System status snapshot
+- Startup self-check endpoint
+- Fail-safe status endpoint
+- Production mode env variables
+
+Recommended order before mobile app build:
+1) Configure .env.mobile_backend.production.example
+2) Run backend locally and test /health
+3) Test /admin/mobile/system/startup-check
+4) Review /admin/mobile/system/status
+5) Put behind secure reverse proxy / tunnel with HTTPS
+6) Start mobile app implementation
+
+Notes:
+- Public deployment should use HTTPS/TLS outside the app
+- Database must remain private
+- UI remains locked by design

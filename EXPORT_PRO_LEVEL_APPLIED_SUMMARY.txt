@@ -1,0 +1,8 @@
+Applied unified export logic based on the provided export philosophy:
+- Screen/export actions now delegate to a centralized export engine.
+- Central engine builds a unified report model from the current visible table state.
+- PDF/Excel/Image exports use the same current filtered dataset instead of ad-hoc per-screen rendering where patched.
+- Reports Center PDF path now delegates to the unified engine.
+- Added report-model style structures in export_engine.py: ReportColumn, Branding, ExportContext, ReportModel.
+- Kept backward-compatible wrapper functions: export_table_to_excel, export_widget_to_pdf, export_widget_to_image, print_widget.
+- Fixed broken PDF path that mixed old QPdfWriter logic with incomplete page handling.

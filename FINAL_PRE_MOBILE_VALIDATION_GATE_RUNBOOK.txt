@@ -1,0 +1,30 @@
+FINAL PRE-MOBILE VALIDATION GATE
+
+Objective:
+Freeze a stable desktop/admin/backend baseline before mobile app implementation.
+
+Validate in this order:
+1) Desktop UI opens without missing tabs/screens
+2) Mobile Center tabs visible and no regression
+3) Backend starts successfully
+4) GET /health returns ok
+5) GET /admin/mobile/system/startup-check returns ready checks
+6) GET /admin/mobile/system/status returns healthy snapshot
+7) GET /admin/mobile/deployment/readiness returns deployment config
+8) GET /admin/mobile/security/summary returns audit summary
+9) Sync queue screens open without crash
+10) Statement bridge preview/payload builds without crash
+11) Broadcast queue saves correctly
+12) Backup/restore plan documented before mobile rollout
+
+Important:
+- This is the freeze gate before mobile app build.
+- No UI deletion / no regression / additive-only.
+- If any endpoint or screen fails, fix it before starting the mobile app.
+
+Recommended baseline outcome:
+- Desktop control center stable
+- Backend stable
+- Security stable
+- External deployment readiness stable
+- Statement bridge parity verified

@@ -1,0 +1,21 @@
+Day20 + Installments Parity Fix
+
+Applied safely on top of the current stable dashboard/layout baseline.
+
+What changed:
+- Fixed the dashboard branch/payment-method summary for Day20 advances.
+- The Day20 summary tables now keep the visible net Day20 amount from advance rows
+  (amount - installment_deduction, with commission separate as before), and additionally
+  include the registered carried-loan installments for the selected month.
+- Applied to both:
+  - تقرير سلف يوم 20 حسب الفرع (طرق القبض)
+  - تقرير سلف يوم 20 للطيارين حسب الفرع (طرق القبض)
+
+What did NOT change:
+- No change to daily advances logic.
+- No change to payroll summaries.
+- No UI layout/theme/sidebar changes.
+- No timers/hooks/global behavior added.
+
+Patched file:
+- ui_main.py

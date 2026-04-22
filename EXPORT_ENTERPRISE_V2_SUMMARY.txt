@@ -1,0 +1,4 @@
+EXPORT ENTERPRISE V2
+- Reduced PDF logo size globally.
+- Tightened PDF header spacing and typography to fit more content on a single page.
+- Applied centrally in export_engine.py so all PDF exports use the smaller logo and denser print layout.
